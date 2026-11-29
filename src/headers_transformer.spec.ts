@@ -150,4 +150,35 @@ class HeadersTransformerTest {
     const out = await this.run(Buffer.from("Subject: hi\r\nX-Test: 1"), 4, { "-X-Test": "", "X-Relay": "1" });
     assert.strictEqual(out.toString(), "Subject: hi\r\nX-Relay: 1\r\n");
   }
+
+  @test
+  async lastHeaderWithoutLineEnding() {
+    const out = await this.run(Buffer.from("Subject: hi\r\nX-Other: 1"), 4, { "X-Relay": "1" });
+    assert.strictEqual(out.toString(), "Subject: hi\r\nX-Other: 1\r\nX-Relay: 1\r\n");
+  }
+
+  @test
+  async everyHeaderRemoved() {
+    const out = await this.run(Buffer.from("X-Test: 1"), 4, { "-X-Test": "", "X-Relay": "1" });
+    assert.strictEqual(out.toString(), "X-Relay: 1\n");
+  }
+
+  @test
+  async stringChunks() {
+    const writable = new BufferWritable();
+    await pipeline(
+      Readable.from(["Subject: hi\r\nX-Te", "st: 1\r\n\r\nbo", "dy\r\n"]),
+      new HeadersTransform({ "-X-Test": "" }, { decodeStrings: false }),
+      writable
+    );
+    assert.strictEqual(writable.toString(), "Subject: hi\r\n\r\nbody\r\n");
+  }
+
+  @test
+  async noHeaderSeparator() {
+    // Past 1 MiB without an empty line the data is passed through untouched
+    const data = Buffer.alloc(1024 * 1024 + 70000, "a");
+    const out = await this.run(data, 65536, { "-X-Test": "", "X-Relay": "1" });
+    assert.ok(out.equals(data));
+  }
 }

@@ -88,7 +88,7 @@ export class HeadersTransform extends Transform {
   rewriteHeaders(block: string): string {
     const eol = block.includes("\r\n") ? "\r\n" : "\n";
     // Split after each \n so the line endings are preserved
-    const lines = block.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+    const lines = block.split(/(?<=\n)/);
     let out = "";
     let keep = true;
     for (const line of lines) {
