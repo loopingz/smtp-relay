@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.4](https://github.com/loopingz/smtp-relay/compare/v3.1.3...v3.1.4) (2026-11-29)
+
+
+### Bug Fixes
+
+* keep CRLF line endings in HeadersTransform ([#311](https://github.com/loopingz/smtp-relay/issues/311)) ([2258beb](https://github.com/loopingz/smtp-relay/commit/2258bebafbe4b1cf0083aae54f99cbe0a8775d84))
+
 ## [3.1.3](https://github.com/loopingz/smtp-relay/compare/v3.1.2...v3.1.3) (2026-11-22)
 
 
