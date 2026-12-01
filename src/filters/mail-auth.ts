@@ -6,14 +6,23 @@ import { createReadStream } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import dns from "node:dns/promises";
 
+/**
+ * Configuration of the `mail-auth` filter: check SPF, DKIM, DMARC, ARC and BIMI of the received email
+ * (DATA) with mailauth
+ *
+ * The email is refused only when DMARC fails and the DMARC policy is `reject`. Otherwise it is
+ * accepted and the authentication result headers (e.g. `Authentication-Results`) are prepended to it
+ */
 export interface MailAuthConfig extends SmtpComponentConfig {
   type: "mail-auth";
   /**
-   * See https://www.npmjs.com/package/mailauth
+   * Options of the mailauth `authenticate` call
+   *
+   * @see https://www.npmjs.com/package/mailauth
    */
   mailauth?: {
     /**
-     *  the minimum allowed bits of RSA public keys (defaults to 1024). If a DKIM or ARC key has fewer bits, then validation is considered as failed
+     * Minimum allowed bits of RSA public keys. If a DKIM or ARC key has fewer bits, then validation is considered as failed
      * @default 1024
      */
     minBitLength?: number;
@@ -37,15 +46,19 @@ export interface MailAuthConfig extends SmtpComponentConfig {
     maxResolveCount?: number;
     /**
      * DNS lookup limit for SPF that produce an empty result. RFC7208 requires this limit to be 2.
+     *
+     * @default 2
      */
     maxVoidCount?: number;
     /**
-     * Custom resolver function
+     * Custom DNS resolver function, cannot be set from a configuration file
+     *
+     * @hidden
      */
     resolver?: (domain: string, type: string) => Promise<any>;
   };
   /**
-   * Enforce DMARC policy. If set all _dmarc records are replaced with the policy set here.s
+   * DMARC record used for every domain instead of its published `_dmarc` record, e.g. `v=DMARC1; p=reject;`
    */
   enforceDmarc?: string;
 }

@@ -5,7 +5,14 @@ import { SmtpFlow } from "./flow.js";
  * Define a component and its type
  */
 export interface SmtpComponentConfig {
+  /**
+   * Name of the component, used in the logs and the output metrics,
+   * defaults to `<type>_<position in the list>`
+   */
   name?: string;
+  /**
+   * Type of the component
+   */
   type: string;
 }
 

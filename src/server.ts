@@ -17,26 +17,225 @@ import { parse as YAMLParse } from "yaml";
 import { SmtpFilter } from "./filter.js";
 import { SmtpFlow, SmtpFlowConfig } from "./flow.js";
 import { HeadersTransform, HeadersTransformConfig } from "./headers_transformer.js";
-import { TlsOptions } from "tls";
 
 export type SmtpCallback = (err?: any, result?: any) => void;
 export type SmtpNext = () => void;
 
 export interface LoggerOptions {
+  /**
+   * Minimum level of the messages to log
+   */
   level?: WorkerLogLevel;
+  /**
+   * Format of a log line, `%(d)s` is the date, `%(l)s` the level and `%(m)s` the message
+   *
+   * @default %(d)s [%(l)s] %(m)s
+   */
   format?: string;
 }
+
+/**
+ * Log to the console
+ */
 export interface ConsoleLoggerOptions extends LoggerOptions {
   type: "CONSOLE";
 }
 
+/**
+ * Log to a file, rotated when it reaches `sizeLimit`
+ */
 export interface FileLoggerOptions extends LoggerOptions {
   type: "FILE";
+  /**
+   * Path of the log file
+   */
   filepath: string;
+  /**
+   * Size in bytes from which the file is rotated, 0 disables the rotation
+   */
   sizeLimit: number;
+}
+
+/**
+ * A PEM encoded private key and the passphrase to decrypt it
+ */
+export interface TlsKeyWithPassphrase {
+  /**
+   * PEM encoded private key
+   */
+  pem: string;
+  /**
+   * Passphrase of the key
+   */
+  passphrase?: string;
+}
+
+/**
+ * A PFX or PKCS12 encoded key and certificate chain and the passphrase to decrypt it
+ */
+export interface TlsPfxWithPassphrase {
+  /**
+   * PFX or PKCS12 content
+   */
+  buf: string;
+  /**
+   * Passphrase of the PFX
+   */
+  passphrase?: string;
+}
+
+/**
+ * Options of the node TLS server used with `secure` or STARTTLS, that can be written in a configuration file
+ *
+ * @see https://nodejs.org/api/tls.html#tlscreateserveroptions-secureconnectionlistener
+ */
+export interface ServerTlsOptions {
+  /**
+   * PEM encoded private key(s), a string starting with `file://` is read from that file
+   */
+  key?: string | (string | TlsKeyWithPassphrase)[];
+  /**
+   * PEM encoded certificate chain(s), a string starting with `file://` is read from that file
+   */
+  cert?: string | string[];
+  /**
+   * PEM encoded CA certificates to trust instead of the default ones, a string starting with `file://` is read from that file
+   */
+  ca?: string | string[];
+  /**
+   * PFX or PKCS12 encoded private key and certificate chain, an alternative to `key` and `cert`,
+   * a string starting with `file://` is read from that file
+   */
+  pfx?: string | (string | TlsPfxWithPassphrase)[];
+  /**
+   * PEM encoded certificate revocation lists
+   */
+  crl?: string | string[];
+  /**
+   * Passphrase of the private key or of the PFX
+   */
+  passphrase?: string;
+  /**
+   * Cipher suite specification, replacing the default
+   */
+  ciphers?: string;
+  /**
+   * Use the cipher suite preferences of the server instead of those of the client
+   */
+  honorCipherOrder?: boolean;
+  /**
+   * Named curve or colon separated list of curves for ECDH key agreement, `auto` to select it automatically
+   */
+  ecdhCurve?: string;
+  /**
+   * `auto` or PEM encoded Diffie-Hellman parameters, required for non-ECDHE perfect forward secrecy
+   */
+  dhparam?: string;
+  /**
+   * Colon separated list of supported signature algorithms
+   */
+  sigalgs?: string;
+  /**
+   * Minimum TLS version to allow
+   */
+  minVersion?: "TLSv1.3" | "TLSv1.2" | "TLSv1.1" | "TLSv1";
+  /**
+   * Maximum TLS version to allow
+   */
+  maxVersion?: "TLSv1.3" | "TLSv1.2" | "TLSv1.1" | "TLSv1";
+  /**
+   * Legacy selection of the TLS protocol version, e.g. `TLS_method`, prefer `minVersion` and `maxVersion`
+   */
+  secureProtocol?: string;
+  /**
+   * Bitmask of the SSL_OP_* options from OpenSSL
+   */
+  secureOptions?: number;
+  /**
+   * Request a certificate from the clients
+   *
+   * @default false
+   */
+  requestCert?: boolean;
+  /**
+   * With `requestCert`, reject the clients whose certificate is not signed by a trusted CA
+   *
+   * @default true
+   */
+  rejectUnauthorized?: boolean;
+  /**
+   * Treat intermediate (non-self-signed) certificates of the trusted CA list as trusted
+   */
+  allowPartialTrustChain?: boolean;
+  /**
+   * Abort the connection if the TLS handshake does not finish within this many milliseconds
+   *
+   * @default 120000
+   */
+  handshakeTimeout?: number;
+  /**
+   * Seconds after which a TLS session is no longer resumable
+   *
+   * @default 300
+   */
+  sessionTimeout?: number;
+  /**
+   * Opaque identifier so session state is not shared between applications
+   */
+  sessionIdContext?: string;
+  /**
+   * Hint sent to the client to select the identity during TLS-PSK negotiation, ignored in TLS 1.3
+   */
+  pskIdentityHint?: string;
+  /**
+   * Possible ALPN protocols, ordered by priority
+   */
+  ALPNProtocols?: string[];
+  /**
+   * Write TLS packet trace information to stderr
+   *
+   * @default false
+   */
+  enableTrace?: boolean;
+  /**
+   * Allow half-opened TCP connections
+   *
+   * @default false
+   */
+  allowHalfOpen?: boolean;
+  /**
+   * Pause the socket on incoming connections
+   *
+   * @default false
+   */
+  pauseOnConnect?: boolean;
+  /**
+   * Disable Nagle's algorithm on incoming connections
+   *
+   * @default false
+   */
+  noDelay?: boolean;
+  /**
+   * Enable keep-alive on incoming connections
+   *
+   * @default false
+   */
+  keepAlive?: boolean;
+  /**
+   * Initial delay in milliseconds before the first keep-alive probe
+   *
+   * @default 0
+   */
+  keepAliveInitialDelay?: number;
+  /**
+   * Readable and writable high water mark of the sockets, in bytes
+   */
+  highWaterMark?: number;
 }
 export interface SmtpConfig {
   /**
+   * URL of this JSON schema, so editors can validate and complete the configuration
+   *
    * @pattern https:\/\/raw\.githubusercontent\.com\/loopingz\/smtp-relay\/(main|v\d+\.\d+\.\d+)\/config\.schema\.json
    */
   $schema: string;
@@ -96,26 +295,40 @@ export interface SmtpConfig {
     | "useXClient"
     | "useProxy"
     | "maxClients"
-    | "maxVersion"
     | "authMethods"
     | "authOptional"
     | "disableReverseLookup"
   > & {
+    /**
+     * Where to write the logs
+     *
+     * @default [{"type": "CONSOLE"}]
+     */
     loggers?: (ConsoleLoggerOptions | FileLoggerOptions)[];
-  } & TlsOptions;
+  } & ServerTlsOptions;
   /**
+   * Port the SMTP server listens on
+   *
    * @default 10025
    */
   port?: number;
   /**
+   * Not used: the SMTP server listens on every network interface
+   *
    * @default localhost
    */
   bind?: string;
   /**
-   * @default `.email_${iso8601}_${id}.eml`
+   * Path of the temporary file each received email is written to, its folder is created if needed
+   *
+   * Variables written as `${name}` are replaced: `${iso8601}`, `${timestamp}`, `${id}`, `${from}` and `${to}`
+   *
+   * @default .email_${iso8601}_${id}.eml
    */
   cachePath?: string;
   /**
+   * Keep the temporary email files of `cachePath` once processed instead of deleting them
+   *
    * @default false
    */
   keepCache?: boolean;

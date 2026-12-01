@@ -4,13 +4,22 @@ import { SmtpComponentConfig } from "../component.js";
 import { SmtpProcessor } from "../processor.js";
 import { SmtpServer, SmtpSession } from "../server.js";
 
+/**
+ * Configuration of the `file` output: copy the raw email to a local folder
+ */
 export interface FileProcessorConfig extends SmtpComponentConfig {
+  type: "file";
   /**
-   * Where to store the files
+   * Folder to store the emails in, created if it does not exist
    */
   path: string;
   /**
-   * @default `${iso8601}.eml`
+   * Name of the file within `path`
+   *
+   * Variables written as `${name}` are replaced: `${iso8601}`, `${timestamp}`, `${id}`,
+   * `${messageId}`, `${from}`, `${subject}` and `${to}`
+   *
+   * @default ${iso8601}.eml
    */
   filename?: string;
 }

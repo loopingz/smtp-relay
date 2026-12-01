@@ -6,6 +6,7 @@ import { SmtpProcessor } from "./processor.js";
 import { AWSProcessorConfig } from "./processors/aws.js";
 import { FileProcessorConfig } from "./processors/file.js";
 import { GCPProcessorConfig } from "./processors/gcp.js";
+import { LogProcessorConfig } from "./processors/log.js";
 import { NodeMailerProcessorConfig } from "./processors/nodemailer.js";
 import { MailAuthConfig } from "./filters/mail-auth.js";
 import { HttpAuthConfig } from "./filters/http-auth.js";
@@ -30,7 +31,9 @@ export interface SmtpFlowConfig {
   /**
    * Define the processors to execute on the flow
    */
-  outputs: (FileProcessorConfig | GCPProcessorConfig | AWSProcessorConfig | NodeMailerProcessorConfig)[];
+  outputs: (
+    FileProcessorConfig | GCPProcessorConfig | AWSProcessorConfig | NodeMailerProcessorConfig | LogProcessorConfig
+  )[];
 }
 
 /**

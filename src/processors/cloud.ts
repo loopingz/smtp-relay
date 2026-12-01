@@ -13,53 +13,74 @@ function sanitizeHeaderValue(value: string): string {
 }
 
 /**
- * Configuration for GCPProcessor
+ * Where to store the email, or a part of it
+ */
+export interface CloudStorageConfig {
+  /**
+   * Name of the bucket to write to
+   */
+  bucket: string;
+  /**
+   * Key of the object to write within the bucket
+   *
+   * Variables written as `${name}` are replaced: `${iso8601}`, `${timestamp}`, `${id}`,
+   * `${messageId}`, `${from}`, `${subject}`, `${to}`, and `${attachment}` (the attachment
+   * file name) when `type` is `attachments`. Use `${attachment}` or `${id}` to avoid
+   * overwriting objects
+   */
+  path: string;
+  /**
+   * Part of the email to save
+   *
+   * raw: the whole email as received by our SMTP
+   * attachments: any files attached to the email, one object per attachment, ignoring emails without attachments
+   * text: The text content of the email if it exists
+   * html: The html content of the email if it exists
+   *
+   * @default "raw"
+   */
+  type?: "raw" | "attachments" | "text" | "html";
+  /**
+   * Prepend `X-smtp-relay-*` headers to a `raw` email before storing it: the envelope recipients
+   * (`RCPT_TO`), the envelope sender (`MAIL_FROM`), the authenticated user (`USER`), the client
+   * hostname (`CLIENT_HOSTNAME`) and the HELO name (`HELO`)
+   *
+   * Only used when `type` is `raw`
+   *
+   * @default true
+   */
+  addRawHeaders?: boolean;
+}
+
+/**
+ * Where to publish a CloudEvent describing the email
+ */
+export interface CloudPubSubConfig {
+  /**
+   * Maximum length of the subject, text, html, attachment file names and client hostname in the CloudEvent,
+   * longer values are truncated
+   *
+   * @default 8192
+   */
+  truncate?: number;
+  /**
+   * Destination of the message
+   */
+  topic: string;
+}
+
+/**
+ * Configuration shared by the cloud processors (`aws` and `gcp`)
  */
 export interface CloudProcessorConfig extends SmtpComponentConfig {
   /**
-   * Store email or part of email within a Google Storage
+   * Store the email, or a part of it, in a bucket
    */
-  storage?: {
-    /**
-     * Bucket name
-     */
-    bucket: string;
-    /**
-     * Path on this bucket
-     */
-    path: string;
-    /**
-     * Part of the email to save
-     *
-     * raw: the whole email as received by our SMTP
-     * attachments: any files attached to the email, ignoring emails without attachments
-     * text: The text content of the email if it exists
-     * html: The html content of the email if it exists
-     *
-     * @default "raw"
-     */
-    type?: "raw" | "attachments" | "text" | "html";
-    /**
-     * Add the raw headers to the email
-     *
-     * @default true
-     */
-    addRawHeaders?: boolean;
-  };
+  storage?: CloudStorageConfig;
   /**
-   * Publish a cloudevent on the topic of Google PubSub if set
+   * Publish a CloudEvent describing the email, after `storage` when both are set
    */
-  pubsub?: {
-    /**
-     * Define the maximum size for subject,html,text
-     * @default 8192
-     */
-    truncate?: number;
-    /**
-     * Topic to use for publishing
-     */
-    topic: string;
-  };
+  pubsub?: CloudPubSubConfig;
 }
 
 export abstract class CloudProcessor<T extends CloudProcessorConfig = CloudProcessorConfig> extends SmtpProcessor<T> {
@@ -89,7 +110,7 @@ export abstract class CloudProcessor<T extends CloudProcessorConfig = CloudProce
   abstract publishMessage(message: string): Promise<void>;
 
   /**
-   * Store the email inside Google Storage based on the configuration
+   * Store the email in the bucket based on the configuration
    * @param session
    */
   async store(session: SmtpSession) {

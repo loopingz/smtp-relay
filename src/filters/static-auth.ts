@@ -4,24 +4,28 @@ import { SmtpComponentConfig } from "../component.js";
 import { SmtpFilter } from "../filter.js";
 
 /**
- * Define a static auth
+ * Configuration of the `static-auth` filter: accept the SMTP authentication of a single user
+ * with a username and password (PLAIN or LOGIN, XOAUTH2 is refused)
  */
 export interface StaticAuthConfiguration extends SmtpComponentConfig {
   type: "static-auth";
   /**
-   * User to use for Authentication
+   * Username to accept
    *
-   * If not define will search for SMTP_USERNAME environment variable
+   * Read from the SMTP_USERNAME environment variable when not set
    */
   username?: string;
   /**
-   * Staticly defined password
+   * Password to accept, as `plain:<password>` or `<hash algorithm>:<hex digest>`
+   * (e.g. `sha256:<hex sha256 of the password>`), any algorithm of node `crypto.getHashes()` is accepted
    *
-   * If not define will search for SMTP_PASSWORD environment variable
+   * Read from the SMTP_PASSWORD environment variable when not set
    */
   password?: string;
   /**
-   * Salt for the password
+   * Salt of a hashed `password`: the digest is then the HMAC of the password keyed with this salt
+   *
+   * Read from the SMTP_PASSWORD_SALT environment variable when not set
    */
   salt?: string;
 }
