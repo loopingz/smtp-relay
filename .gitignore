@@ -13,3 +13,5 @@ certs
 docs/dist
 docs/.astro
 docs/node_modules
+docs/test-results
+docs/playwright-report

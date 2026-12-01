@@ -1,0 +1,67 @@
+---
+import "@fontsource/space-grotesk/500.css";
+import "@fontsource/space-grotesk/700.css";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/jetbrains-mono/400.css";
+import "../styles/brand.css";
+import "../styles/home.css";
+import Hero from "../components/home/Hero.astro";
+import VideoFacade from "../components/home/VideoFacade.astro";
+import Journey from "../components/home/Journey.astro";
+import RoutingDemo from "../components/home/RoutingDemo.astro";
+import Setups from "../components/home/Setups.astro";
+import Footer from "../components/home/Footer.astro";
+import mark from "../assets/smtp-relay-mark.svg?url";
+
+const title = "smtp-relay: one SMTP server, any destination";
+const description =
+  "An SMTP server that routes each email through flows and filters to a folder, Amazon SES, S3, SQS, Google Cloud Storage, Pub/Sub or another SMTP server.";
+const canonical = new URL("/", Astro.site);
+---
+
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#0e1f24" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+  </head>
+  <body class="home">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="sr-header">
+      <div class="sr-header-inner">
+        <a class="sr-brand" href="/">
+          <img src={mark} alt="" width="32" height="32" />
+          <span>smtp-relay</span>
+        </a>
+        <nav class="sr-nav" aria-label="Main">
+          <a href="/getting-started/">Docs</a>
+          <a class="sr-nav-icon" href="https://github.com/loopingz/smtp-relay" aria-label="GitHub">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor">
+              <path
+                d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .32.21.69.82.57A12 12 0 0 0 12 .3"
+              ></path>
+            </svg>
+          </a>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <Hero />
+      <VideoFacade />
+      <Journey />
+      <RoutingDemo />
+      <Setups />
+    </main>
+    <Footer />
+  </body>
+</html>

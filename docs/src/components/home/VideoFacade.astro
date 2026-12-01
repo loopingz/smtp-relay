@@ -1,0 +1,51 @@
+---
+import { Image } from "astro:assets";
+import thumbnail from "../../assets/video-thumbnail.jpg";
+
+const watchUrl = "https://youtu.be/SvAvkW9fNxY";
+const embedUrl = "https://www.youtube-nocookie.com/embed/SvAvkW9fNxY?autoplay=1";
+---
+
+<section class="home-section video-section" aria-labelledby="video-title">
+  <div class="home-container video-layout">
+    <div class="section-head">
+      <p class="eyebrow">In 1 min 22 s</p>
+      <h2 id="video-title">What is smtp-relay?</h2>
+      <p>From a local debug inbox to SES, S3 and Pub/Sub, with the same server and one configuration file.</p>
+    </div>
+    <figure class="video">
+      <div id="video" class="video-frame" data-embed={embedUrl}>
+        <a class="video-link" href={watchUrl}>
+          <Image src={thumbnail} alt="What is smtp-relay: watch the video on YouTube" widths={[640, 1280]} sizes="(min-width: 960px) 720px, 100vw" loading="lazy" />
+          <span class="video-play-icon" aria-hidden="true"></span>
+        </a>
+        <button type="button" class="video-play" data-video-play hidden aria-label="Play the video: What is smtp-relay?">
+          <span class="video-play-icon" aria-hidden="true"></span>
+        </button>
+      </div>
+      <figcaption>The narration is an AI-generated voice.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<script>
+  // Progressive enhancement: the thumbnail links to YouTube; with JavaScript the player
+  // (youtube-nocookie) is created on click only, so nothing is requested from YouTube before.
+  const frame = document.getElementById("video");
+  const button = frame?.querySelector<HTMLButtonElement>("button[data-video-play]");
+  if (frame && button) {
+    button.hidden = false;
+    frame.classList.add("is-enhanced");
+    button.addEventListener("click", () => {
+      const iframe = document.createElement("iframe");
+      iframe.src = frame.dataset.embed ?? "";
+      iframe.title = "What is smtp-relay?";
+      iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+      iframe.allowFullscreen = true;
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
+      frame.replaceChildren(iframe);
+      frame.classList.add("is-playing");
+      iframe.focus();
+    });
+  }
+</script>

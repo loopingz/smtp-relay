@@ -1,0 +1,82 @@
+import { expect, test } from "@playwright/test";
+
+const SETUPS = [
+  { title: "Local debug inbox", config: "fake-smtp-docker.jsonc", page: "/outputs/file/" },
+  { title: "Relay to Amazon SES", config: "aws-smtp-relay.jsonc", page: "/outputs/aws/" },
+  { title: "Inbound to cloud storage and events", config: "mail2gcp.jsonc", page: "/outputs/gcp/" },
+  { title: "SMTP login from the environment", config: "fake-smtp-with-auth.jsonc", page: "/filters/static-auth/" }
+];
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("hero shows the title, Get started and GitHub", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("One SMTP server, any destination");
+    const start = page.getByRole("link", { name: "Get started" });
+    await expect(start).toBeVisible();
+    await expect(start).toHaveAttribute("href", "/getting-started/");
+    await expect(page.locator('main a[href="https://github.com/loopingz/smtp-relay"]').first()).toBeVisible();
+  });
+
+  test("journey, routing demo and setups are visible in their final state", async ({ page }) => {
+    await page.goto("/");
+    const journey = page.locator("#journey");
+    for (const [step, text] of [
+      ["session", "MAIL FROM"],
+      ["flows", "Every flow sees every email"],
+      ["filters", "refused"],
+      ["outputs", "S3"]
+    ]) {
+      const el = journey.locator(`[data-step="${step}"]`);
+      await expect(el).toBeVisible();
+      await expect(el).toContainText(text);
+      expect(await el.evaluate(e => getComputedStyle(e).opacity)).toBe("1");
+    }
+
+    const demo = page.locator("#routing-demo");
+    await expect(demo.locator("[data-recipient]")).toHaveCount(4);
+    for (const flow of ["support", "billing", "archive"]) {
+      await expect(demo.locator(`[data-flow="${flow}"]`)).toBeVisible();
+    }
+    await expect(demo.locator('[data-flow="support"]')).toHaveAttribute("data-state", "accepted");
+    await expect(demo.locator('[data-flow="billing"]')).toHaveAttribute("data-state", "idle");
+    await expect(demo.locator('[data-flow="archive"]')).toHaveAttribute("data-state", "accepted");
+    await expect(demo.locator("[data-output]")).toHaveCount(3);
+    for (const output of await demo.locator("[data-output]").all()) await expect(output).toBeVisible();
+
+    for (const setup of SETUPS) {
+      const card = page.locator(".setup-card", { has: page.getByRole("heading", { name: setup.title }) });
+      await expect(card).toBeVisible();
+      await expect(card.locator(`a[href="${setup.page}"]`)).toHaveCount(1);
+      await expect(card.locator(`a[href$="/configs/${setup.config}"]`)).toHaveCount(1);
+    }
+  });
+});
+
+test("the video loads only on click, from youtube-nocookie", async ({ page }) => {
+  const youtube: string[] = [];
+  page.on("request", r => {
+    if (/(^|\.)youtube(-nocookie)?\.com$/.test(new URL(r.url()).hostname)) youtube.push(r.url());
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  expect(youtube).toEqual([]);
+  const video = page.locator("#video");
+  await expect(video.getByRole("link")).toHaveAttribute("href", "https://youtu.be/SvAvkW9fNxY");
+  await video.locator("button[data-video-play]").click();
+  const iframe = video.locator("iframe");
+  await expect(iframe).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\/SvAvkW9fNxY/);
+  await expect(video.locator("img")).toHaveCount(0);
+  await expect(page.getByText("The narration is an AI-generated voice.")).toBeVisible();
+});
+
+test("no horizontal scroll at 375 px", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth
+  }));
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+});
