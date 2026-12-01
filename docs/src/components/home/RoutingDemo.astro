@@ -1,7 +1,7 @@
 ---
 import { validateSnippet } from "../../lib/configs";
 
-// Static final state: an email to support@mydomain.com. Task 7 makes the recipients interactive.
+// Static final state: an email to support@mydomain.com. The script makes the recipients interactive.
 const config = `$schema: https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json
 flows:
   support:
@@ -71,6 +71,7 @@ const flows = [
                   data-recipient={r.address}
                   data-state={r.selected ? "accepted" : "idle"}
                   aria-pressed={r.selected ? "true" : "false"}
+                  disabled
                 >
                   <span class="recipient-check" aria-hidden="true"></span>
                   <span class="recipient-address">{r.address}</span>
@@ -100,6 +101,7 @@ const flows = [
                     <path d="M4 12h13M13 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
                   </svg>
                   <span>{flow.outputLabel}</span>
+                  <span class="flow-env" aria-hidden="true"></span>
                 </div>
               </li>
             ))
@@ -109,9 +111,16 @@ const flows = [
 
       <div class="routing-panel routing-config">
         <h3 class="panel-title">routing.yaml</h3>
-        <pre><code>{config}</code></pre>
+        <pre tabindex="0" aria-label="routing.yaml, scrollable"><code>{config}</code></pre>
         <p class="panel-link"><a href="/concepts/routing/">How routing works</a></p>
       </div>
     </div>
   </div>
 </section>
+
+<script>
+  import { initRoutingDemo } from "../../scripts/routing-demo";
+
+  const root = document.getElementById("routing-demo");
+  if (root) initRoutingDemo(root);
+</script>

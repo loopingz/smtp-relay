@@ -141,3 +141,42 @@ test.describe("life of an email animation", () => {
     });
   });
 });
+
+test.describe("routing demo", () => {
+  const demo = (page: import("@playwright/test").Page) => page.locator("#routing-demo");
+  const pick = (page: import("@playwright/test").Page, address: string) =>
+    demo(page).locator(`[data-recipient="${address}"]`).click();
+
+  test("selecting only an unknown recipient shows the refusal and no active flow", async ({ page }) => {
+    await page.goto("/");
+    await pick(page, "support@mydomain.com");
+    await pick(page, "someone@elsewhere.org");
+    await expect(demo(page).locator("[data-routing-summary]")).toContainText("refused at RCPT TO");
+    await expect(demo(page).locator('[data-flow][data-state="accepted"]')).toHaveCount(0);
+    await expect(demo(page).locator('[data-output][data-state="accepted"]')).toHaveCount(0);
+  });
+
+  test("selecting nothing shows the hint", async ({ page }) => {
+    await page.goto("/");
+    await pick(page, "support@mydomain.com");
+    await expect(demo(page).locator("[data-routing-summary]")).toContainText("Pick a recipient");
+    await expect(demo(page).locator('[data-flow][data-state="accepted"]')).toHaveCount(0);
+  });
+
+  test("two recipients light up support, billing and archive", async ({ page }) => {
+    await page.goto("/");
+    await pick(page, "billing@mydomain.com");
+    for (const flow of ["support", "billing", "archive"]) {
+      await expect(demo(page).locator(`[data-flow="${flow}"]`)).toHaveAttribute("data-state", "accepted");
+    }
+    await expect(demo(page).locator('[data-output][data-state="accepted"]')).toHaveCount(3);
+  });
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+    test("the recipient buttons are disabled", async ({ page }) => {
+      await page.goto("/");
+      await expect(demo(page).locator("[data-recipient]:disabled")).toHaveCount(4);
+    });
+  });
+});

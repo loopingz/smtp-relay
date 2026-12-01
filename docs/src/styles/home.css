@@ -772,11 +772,33 @@ body.home {
 
 .routing-config pre {
   margin: 0;
-  max-height: 26rem;
   overflow: auto;
   font-size: 0.75rem;
   line-height: 1.55;
   color: #c3d6d9;
+}
+
+@media (max-width: 59.99rem) {
+  .routing-config pre {
+    max-height: 26rem;
+  }
+}
+
+.recipient:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.routing-refused .is-refused {
+  color: var(--sr-accent);
+}
+
+.flow-output {
+  position: relative;
+}
+
+.flow-env {
+  display: none;
 }
 
 .panel-link {
@@ -1054,5 +1076,36 @@ body.home {
   .js-motion [data-journey-part],
   .js-motion .j-verdict {
     opacity: 1 !important;
+  }
+}
+
+/* Routing demo envelopes: a small envelope travels along the flows that take the email. Not in print or with reduced motion. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .routing.js-motion .flow-row[data-state="accepted"] .flow-env {
+    display: block;
+    position: absolute;
+    right: 0;
+    top: 50%;
+    width: 0.9rem;
+    height: 0.65rem;
+    margin-top: -0.33rem;
+    border-radius: 2px;
+    background: var(--sr-accent);
+    animation: routing-envelope 1.8s ease-in-out infinite;
+  }
+
+  @keyframes routing-envelope {
+    0% {
+      transform: translateX(-6rem);
+      opacity: 0;
+    }
+    25%,
+    75% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(0);
+      opacity: 0;
+    }
   }
 }
