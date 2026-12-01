@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { repoRoot } from "./root";
 
 export type JSONSchema = Record<string, any>;
 
@@ -15,8 +16,8 @@ export type OptionRow = {
 const AWS_DOCS = /https:\/\/docs\.aws\.amazon\.com\/[^\s)"'`]+/;
 const ANY_OTHER = "…";
 
-/** Load the JSON schema, by default `../config.schema.json` relative to `docs/` (the working directory). */
-export function loadSchema(path: string = resolve(process.cwd(), "../config.schema.json")): JSONSchema {
+/** Load the JSON schema, by default `config.schema.json` at the repository root. */
+export function loadSchema(path: string = resolve(repoRoot(), "config.schema.json")): JSONSchema {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
@@ -55,11 +56,15 @@ function typeOf(node: JSONSchema, schema: JSONSchema): string {
 }
 
 /** Properties and required names of an object schema, merging allOf / anyOf members. */
-function objectOf(node: JSONSchema, schema: JSONSchema): { properties: JSONSchema; required: Set<string>; extra?: JSONSchema } {
+function objectOf(
+  node: JSONSchema,
+  schema: JSONSchema
+): { properties: JSONSchema; required: Set<string>; extra?: JSONSchema } {
   const s = resolveRef(node, schema);
   const properties: JSONSchema = { ...(s.properties ?? {}) };
   const required = new Set<string>(s.required ?? []);
-  let extra: JSONSchema | undefined = s.additionalProperties && s.additionalProperties !== false ? s.additionalProperties : undefined;
+  let extra: JSONSchema | undefined =
+    s.additionalProperties && s.additionalProperties !== false ? s.additionalProperties : undefined;
   const members = s.allOf ?? s.anyOf ?? [];
   for (const member of members) {
     const m = objectOf(member, schema);
@@ -78,15 +83,32 @@ const isObject = (node: JSONSchema, schema: JSONSchema): boolean => {
 
 function extraRow(prefix: string, extra: JSONSchema, schema: JSONSchema): OptionRow {
   const type = (extra as unknown) === true || Object.keys(extra).length === 0 ? "any" : typeOf(extra, schema);
-  return { name: `${prefix}${ANY_OTHER}`, type, required: false, description: "Any other option of the underlying SDK or library is accepted" };
+  return {
+    name: `${prefix}${ANY_OTHER}`,
+    type,
+    required: false,
+    description: "Any other option of the underlying SDK or library is accepted"
+  };
 }
 
-function rowFor(name: string, property: JSONSchema, required: boolean, schema: JSONSchema, inherited?: string): OptionRow {
+function rowFor(
+  name: string,
+  property: JSONSchema,
+  required: boolean,
+  schema: JSONSchema,
+  inherited?: string
+): OptionRow {
   const resolved = resolveRef(property, schema);
   const target = property.$ref ? schema.definitions?.[refName(property.$ref)] : undefined;
   const description: string = property.description ?? resolved.description ?? "";
-  const link = (property.description ?? "").match(AWS_DOCS)?.[0] ?? (target?.description ?? "").match(AWS_DOCS)?.[0] ?? inherited;
-  const row: OptionRow = { name, type: isObject(property, schema) ? "object" : typeOf(property, schema), required, description };
+  const link =
+    (property.description ?? "").match(AWS_DOCS)?.[0] ?? (target?.description ?? "").match(AWS_DOCS)?.[0] ?? inherited;
+  const row: OptionRow = {
+    name,
+    type: isObject(property, schema) ? "object" : typeOf(property, schema),
+    required,
+    description
+  };
   if (resolved.default !== undefined) row.default = literal(resolved.default);
   if (link) row.link = link;
   return row;

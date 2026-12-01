@@ -1,30 +1,19 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import Ajv from "ajv";
 import addFormats from "ajv-formats";
 import { parse as parseJsonc, printParseErrorCode, type ParseError } from "jsonc-parser";
 import { parse as parseYaml } from "yaml";
+import { repoRoot } from "./root";
 import { loadSchema } from "./schema";
 
 export type ConfigLang = "jsonc" | "yaml";
 
 export type LoadedConfig = { name: string; lang: ConfigLang; source: string; config: unknown };
 
-const here = dirname(fileURLToPath(import.meta.url));
-
-/**
- * The repository `configs/` folder. Walks up from this module until it meets `config.schema.json`, so it works from
- * vitest, `astro dev` and the bundled build (where the module lives under `dist/.prerender`).
- */
+/** The repository `configs/` folder. */
 export function configsDir(): string {
-  let dir = here;
-  while (!existsSync(resolve(dir, "config.schema.json"))) {
-    const parent = dirname(dir);
-    if (parent === dir) throw new Error("Cannot locate the repository root (config.schema.json)");
-    dir = parent;
-  }
-  return resolve(dir, "configs");
+  return resolve(repoRoot(), "configs");
 }
 
 let validator: ReturnType<Ajv["compile"]> | undefined;
@@ -58,7 +47,7 @@ function validate(config: unknown, label: string): void {
   const check = getValidator();
   if (!check(config)) {
     const details = (check.errors ?? [])
-      .map(e => `${e.instancePath || "/"} ${e.message}${e.params ? ` ${JSON.stringify(e.params)}` : ""}`)
+      .map(e => `${e.instancePath || "/"} ${e.message} ${JSON.stringify(e.params)}`)
       .join("; ");
     throw new Error(`${label}: ${details}`);
   }
@@ -69,10 +58,10 @@ export function validateSnippet(source: string, lang: ConfigLang, label: string)
   validate(parseSource(source, lang, label), label);
 }
 
-/** Read `configs/<name>`, parse and validate it. */
-export function loadConfigFile(name: string): LoadedConfig {
-  const path = resolve(configsDir(), name);
-  if (dirname(path) !== configsDir() || !existsSync(path)) {
+/** Read `configs/<name>` (or `<dir>/<name>`), parse and validate it. */
+export function loadConfigFile(name: string, dir: string = configsDir()): LoadedConfig {
+  const path = resolve(dir, name);
+  if (dirname(path) !== resolve(dir) || !existsSync(path)) {
     throw new Error(`Unknown config file: ${name}`);
   }
   const lang: ConfigLang = /\.ya?ml$/.test(name) ? "yaml" : "jsonc";
