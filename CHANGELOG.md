@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.2.0](https://github.com/loopingz/smtp-relay/compare/v3.1.4...v3.2.0) (2026-12-01)
+
+
+### Features
+
+* repair config schema generation and describe every option ([#317](https://github.com/loopingz/smtp-relay/issues/317)) ([8762b6a](https://github.com/loopingz/smtp-relay/commit/8762b6a5d2c2fdb008f2d823f1f94df172fd602d))
+
+
+### Bug Fixes
+
+* declare the LGPL-3.0 licence in package.json ([#323](https://github.com/loopingz/smtp-relay/issues/323)) ([16aaffe](https://github.com/loopingz/smtp-relay/commit/16aaffe2b8f91f70b6c286f5a41e420b6f63073c))
+* honour bind, keep SES recipients, apply putOptions to raw, log Bcc ([#319](https://github.com/loopingz/smtp-relay/issues/319)) ([7ea7c41](https://github.com/loopingz/smtp-relay/commit/7ea7c41942c5409d6271ddf12d51c4ac6deb0fe5))
+* route each recipient independently across flows ([#316](https://github.com/loopingz/smtp-relay/issues/316)) ([b6e9139](https://github.com/loopingz/smtp-relay/commit/b6e9139e550ed6b15217935c903b6331913cd488)), closes [#315](https://github.com/loopingz/smtp-relay/issues/315)
+
 ## [3.1.4](https://github.com/loopingz/smtp-relay/compare/v3.1.3...v3.1.4) (2026-11-29)
 
 
