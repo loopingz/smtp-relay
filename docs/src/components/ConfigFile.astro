@@ -1,0 +1,24 @@
+---
+import { Code } from "@astrojs/starlight/components";
+import { loadConfigFile } from "../lib/configs";
+
+interface Props {
+  name: string;
+}
+
+const { name } = Astro.props;
+const file = loadConfigFile(name);
+const url = `https://github.com/loopingz/smtp-relay/blob/main/configs/${name}`;
+---
+
+<div class="config-file">
+  <Code code={file.source} lang={file.lang === "yaml" ? "yaml" : "jsonc"} title={`configs/${name}`} />
+  <p class="config-file-link"><a href={url}>View configs/{name} on GitHub</a></p>
+</div>
+
+<style>
+  .config-file-link {
+    margin-top: 0.25rem;
+    font-size: var(--sl-text-sm);
+  }
+</style>

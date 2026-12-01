@@ -1,0 +1,15 @@
+---
+import { Code } from "@astrojs/starlight/components";
+import { validateSnippet } from "../lib/configs";
+
+interface Props {
+  lang: "jsonc" | "yaml";
+  title: string;
+  code: string;
+}
+
+const { lang, title, code } = Astro.props;
+validateSnippet(code, lang, title);
+---
+
+<Code code={code} lang={lang} title={title} />
