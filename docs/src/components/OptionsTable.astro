@@ -1,0 +1,73 @@
+---
+import { optionRows, renderInline } from "../lib/schema";
+
+interface Props {
+  definition: string;
+}
+
+const rows = optionRows(Astro.props.definition);
+---
+
+<div class="options-table">
+  <table>
+    <thead>
+      <tr><th>Option</th><th>Type</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+      {
+        rows.map(row => (
+          <tr>
+            <td>
+              <code>{row.name}</code>
+              {row.required && <span class="badge required">required</span>}
+            </td>
+            <td>
+              <code>{row.type}</code>
+              {row.default !== undefined && (
+                <div class="default">
+                  default <code>{row.default}</code>
+                </div>
+              )}
+            </td>
+            <td>
+              <Fragment set:html={renderInline(row.description)} />
+              {row.link && (
+                <p>
+                  <a href={row.link} rel="noopener">
+                    AWS SDK documentation
+                  </a>
+                </p>
+              )}
+            </td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .options-table {
+    overflow-x: auto;
+  }
+  .badge.required {
+    margin-left: 0.4rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent);
+    color: var(--sl-color-black);
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+  }
+  .default {
+    margin-top: 0.25rem;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-xs);
+  }
+  td :global(p) {
+    margin: 0 0 0.5rem;
+  }
+  td :global(p:last-child) {
+    margin-bottom: 0;
+  }
+</style>

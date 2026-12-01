@@ -1,6 +1,7 @@
 node_modules
 .nyc_output
 lib
+!docs/src/lib
 reports
 .env
 *.eml
