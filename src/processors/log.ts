@@ -3,10 +3,14 @@ import { SmtpProcessor } from "../processor.js";
 import { SmtpSession } from "../server.js";
 import { NodeMailerProcessor } from "./nodemailer.js";
 
+/**
+ * Configuration of the `log` output: log the email at INFO level
+ */
 export interface LogProcessorConfig extends SmtpComponentConfig {
   type: "log";
   /**
-   * Fields to log
+   * Fields of the email to log, among `from`, `to`, `cc`, `subject`, `text` and `html`,
+   * fields without a value are skipped
    *
    * @default ["from", "to", "cc", "bcc", "subject", "text"]
    */

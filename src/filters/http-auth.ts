@@ -59,49 +59,58 @@ export function jsonPathValue(object: any, path: string, value?: string) {
   return current;
 }
 
+/**
+ * Configuration of the `http-auth` filter: check the SMTP authentication credentials against an HTTP endpoint
+ *
+ * The authentication is accepted when the endpoint answers with a 2xx status (and, with `json_result`,
+ * when the JSON response holds the expected value)
+ */
 export interface HttpAuthConfig extends HttpConfig {
   type: "http-auth";
   /**
-   * URL to call
+   * URL called with the credentials
    */
   url: string;
   /**
-   * Method to use
+   * HTTP method of the request, `GET` is only allowed with `BASIC_AUTH`
+   *
+   * Defaults to `GET` with `BASIC_AUTH` and to `POST` otherwise
    */
   method?: "PUT" | "POST" | "GET";
   /**
-   * If not define the HTTP code is used:
-   * < 300: Allowed
-   * >= 300: Refused
+   * Only with `JSON`: read the response as JSON and accept the authentication only if the value at
+   * `path` equals `value`
    *
-   * If defined the response is read as JSON and test for value
+   * When not set, the HTTP status alone decides
    */
   json_result?: {
     /**
-     * Json path to read from the response
+     * Dot separated path of the value in the response, e.g. `$.result.allowed`
      */
     path: string;
     /**
-     * Value to compare to, if equal then authentication is accepted
+     * Expected value, the authentication is accepted if the value at `path` is equal
      */
     value: string;
   };
   /**
-   * Http method to use to pass credentials
+   * How to send the credentials
    *
-   * BasicAuth: Will use the Authorization field
-   * Json: Will post/put a JSON body with the user/password
-   * FormData: Will post/put a Form body with the user/password
+   * BASIC_AUTH: in an `Authorization: Basic` header, without body
+   * JSON: in a JSON body, at the `userField` and `passwordField` paths
+   * FORM_URLENCODED: in an `application/x-www-form-urlencoded` body, in the `userField` and `passwordField` fields
+   *
+   * @default BASIC_AUTH
    */
-  credentialsMethod: "BASIC_AUTH" | "JSON" | "FORM_URLENCODED";
+  credentialsMethod?: "BASIC_AUTH" | "JSON" | "FORM_URLENCODED";
   /**
-   * Name of the field for FormData
-   * Jsonpath for Json
+   * Field of the username: form field name with `FORM_URLENCODED` (default `username`),
+   * dot separated path with `JSON` (default `$.username`)
    */
   userField?: string;
   /**
-   * Name of the field for FormData
-   * Jsonpath for Json
+   * Field of the password: form field name with `FORM_URLENCODED` (default `password`),
+   * dot separated path with `JSON` (default `$.password`)
    */
   passwordField?: string;
 }

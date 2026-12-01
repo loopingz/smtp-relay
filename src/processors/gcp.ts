@@ -1,12 +1,33 @@
 import { PubSub } from "@google-cloud/pubsub";
 import { Storage } from "@google-cloud/storage";
-import { CloudProcessor, CloudProcessorConfig } from "./cloud.js";
+import { CloudProcessor, CloudProcessorConfig, CloudPubSubConfig, CloudStorageConfig } from "./cloud.js";
 
 /**
- * Configuration for GCPProcessor
+ * Google Cloud Pub/Sub destination
+ */
+export interface GCPPubSubConfig extends CloudPubSubConfig {
+  /**
+   * Name of the Google Cloud Pub/Sub topic to publish to
+   */
+  topic: string;
+}
+
+/**
+ * Configuration of the `gcp` output: store the email in Google Cloud Storage and/or
+ * publish a CloudEvent to Google Cloud Pub/Sub
+ *
+ * The clients use the Google Application Default Credentials and project
  */
 export interface GCPProcessorConfig extends CloudProcessorConfig {
   type: "gcp";
+  /**
+   * Store the email, or a part of it, in a Google Cloud Storage bucket
+   */
+  storage?: CloudStorageConfig;
+  /**
+   * Publish a CloudEvent describing the email to a Google Cloud Pub/Sub topic, after `storage` when both are set
+   */
+  pubsub?: GCPPubSubConfig;
 }
 
 /**

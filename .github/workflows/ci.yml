@@ -45,6 +45,10 @@ jobs:
       - name: Test project
         run: npm test
 
+      - name: Check config.schema.json is up to date
+        # Fails when the TypeScript configuration types changed without running `npm run build:schema`
+        run: npm run check:schema
+
       - name: CodeCov
         uses: codecov/codecov-action@v7
         with:

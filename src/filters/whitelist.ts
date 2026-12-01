@@ -4,12 +4,43 @@ import { SmtpFilter } from "../filter.js";
 import { SmtpSession } from "../server.js";
 import { createChecker } from "is-in-subnet";
 
+/**
+ * Configuration of the `whitelist` filter: accept connections, senders or recipients from lists
+ *
+ * Each entry of `from`, `to`, `ips` and `domains` is either a value compared case-insensitively
+ * with the whole value, or a regular expression prefixed with `regexp:` (e.g. `regexp:.*@example.com`)
+ * that must match the whole value. A list that is not set does not take part in the decision
+ */
 export interface WhitelistFilterConfiguration extends SmtpComponentConfig {
   type: "whitelist";
+  /**
+   * Allowed senders: the envelope sender address (MAIL FROM) must match one entry
+   */
   from?: (string | RegExp)[];
+  /**
+   * Allowed recipients: every envelope recipient address (RCPT TO) must match one entry
+   */
   to?: (string | RegExp)[];
+  /**
+   * Allowed client IP addresses, checked on connection
+   *
+   * On connection, the client is accepted if its address matches `ips` or `subnets`,
+   * or if its hostname matches `domains`
+   */
   ips?: (string | RegExp)[];
+  /**
+   * Allowed client hostnames, as resolved by reverse DNS lookup of the client address, checked on connection
+   *
+   * On connection, the client is accepted if its address matches `ips` or `subnets`,
+   * or if its hostname matches `domains`
+   */
   domains?: (string | RegExp)[];
+  /**
+   * Allowed client subnets in CIDR notation (e.g. `10.0.0.0/8`, `fd00::/8`), checked on connection
+   *
+   * On connection, the client is accepted if its address matches `ips` or `subnets`,
+   * or if its hostname matches `domains`
+   */
   subnets?: string[];
 }
 
