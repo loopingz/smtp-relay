@@ -31,6 +31,8 @@ The goal is to have a dynamic SMTP server that can either be:
 docker run -p 10025:10025 loopingz/smtp-relay:latest configs/aws-smtp-relay.jsonc
 ```
 
+The SMTP server listens on `localhost` (port `10025`) unless the configuration sets `bind`: a configuration run in a container needs `"bind": "0.0.0.0"` to be reachable through the published port, as the `configs/` files meant for Docker do.
+
 To send through an SES identity owned by another AWS account, see [configs/aws-ses-cross-account.jsonc](configs/aws-ses-cross-account.jsonc).
 
 **Configuration file can leverage the published schema:**

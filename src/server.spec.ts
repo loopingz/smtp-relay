@@ -238,7 +238,7 @@ class SmtpServerTest {
     SmtpFilter.register("count", CountFilter);
     SmtpFilter.register("open", OpenFilter);
     let server = new SmtpServer("./tests/count.json");
-    server.init();
+    await server.init();
     await new SmtpTest().sendEmail("test@smtp-relay.com", "dest@smtp-relay.com", "Coucouc");
     assert.deepStrictEqual(
       server.flows.localhost.filters.filter(f => f.config.type === "count").map(f => (<CountFilter>f).stats),
@@ -264,7 +264,7 @@ class SmtpServerTest {
     defaultModules();
     SmtpProcessor.register("capture", CaptureProcessor);
     const server = new SmtpServer("./tests/multi-recipients.json");
-    server.init();
+    await server.init();
     try {
       const routes = async (to: string[]) => {
         CaptureProcessor.calls = [];
@@ -305,6 +305,33 @@ class SmtpServerTest {
   }
 
   @test
+  async listensOnTheBindAddress() {
+    const listening = async (server: SmtpServer): Promise<string> => {
+      const net = (server.server as any).server;
+      if (!net.listening) {
+        await new Promise(resolve => net.once("listening", resolve));
+      }
+      return net.address().address;
+    };
+    // An explicit bind address is used
+    let server = new SmtpServer("./tests/bind.json");
+    await server.init();
+    try {
+      assert.strictEqual(await listening(server), "127.0.0.1");
+    } finally {
+      server.close();
+    }
+    // The default `localhost` bind keeps the listener on the loopback interface
+    server = new SmtpServer("./tests/no-loggers.json");
+    await server.init();
+    try {
+      assert.ok(["127.0.0.1", "::1"].includes(await listening(server)), "default bind must be loopback only");
+    } finally {
+      server.close();
+    }
+  }
+
+  @test
   replaceVars() {
     let session = getFakeSession();
     assert.ok(SmtpServer.replaceVariables("${timestamp}", session).match(/\d+/) !== undefined);
@@ -320,7 +347,7 @@ class SmtpServerTest {
   async filtersOperatorOR() {
     defaultModules();
     let server = new SmtpServer("./tests/whitelist-or.json");
-    server.init();
+    await server.init();
     await new SmtpTest().sendEmail("test@smtp-relay.com", "recipient@domain1.com", "Coucouc");
     await new SmtpTest().sendEmail("test@smtp-relay.com", "recipient@domain2.com", "Coucouc");
     await new SmtpTest().failEmail("DATA", "test@smtp-relay.com", "recipient@domain3.com", "Coucouc");
@@ -331,7 +358,7 @@ class SmtpServerTest {
   async filtersOperatorAND() {
     defaultModules();
     let server = new SmtpServer("./tests/whitelist-and.json");
-    server.init();
+    await server.init();
     await new SmtpTest().failEmail("RCPT", "test@smtp-relay.com", "recipient@domain1.com", "Coucouc");
     await new SmtpTest().failEmail("RCPT", "test@smtp-relay.com", "recipient@domain2.com", "Coucouc");
     await new SmtpTest().failEmail("RCPT", "test@smtp-relay.com", "recipient@domain3.com", "Coucouc");
@@ -485,7 +512,7 @@ class SmtpServerTest {
     register.clear();
     defaultModules();
     let server = new SmtpServer("./tests/whitelist-prometheus.json");
-    server.init();
+    await server.init();
     // Verify prometheus is running
     await axios.get("http://localhost:8080/metrics");
     // close() should shut down both SMTP and prometheus servers
@@ -498,7 +525,7 @@ class SmtpServerTest {
   async testAuth() {
     defaultModules();
     let server = new SmtpServer("./tests/auth.json");
-    server.init();
+    await server.init();
     let test = new SmtpTest();
     let p1 = test.waitFor("220");
     await test.connect();
@@ -605,11 +632,11 @@ class SmtpServerEdgeCasesTest {
   }
 
   @test
-  disablesSmtpServerLoggingWhenNoLoggerConfigured() {
+  async disablesSmtpServerLoggingWhenNoLoggerConfigured() {
     // An explicitly empty `loggers` list must disable smtp-server's own logger
     const server = new SmtpServer("./tests/no-loggers.json");
     assert.deepStrictEqual(server.config.options.loggers, []);
-    server.init();
+    await server.init();
     try {
       assert.strictEqual((server.server as any).options.logger, false);
     } finally {
@@ -618,10 +645,10 @@ class SmtpServerEdgeCasesTest {
   }
 
   @test
-  downgradesSmtpServerInfoLogsToDebug() {
+  async downgradesSmtpServerInfoLogsToDebug() {
     defaultModules();
     const server = new SmtpServer("./tests/whitelist-and.json");
-    server.init();
+    await server.init();
     try {
       const logger = (server.server as any).options.logger;
       assert.notStrictEqual(logger, false, "a configured logger is forwarded to smtp-server");
@@ -774,7 +801,7 @@ class SmtpServerTlsTest {
   async startTls() {
     defaultModules();
     let server = new SmtpServer("./tests/tls.json");
-    server.init();
+    await server.init();
     let test = new SmtpTest();
     let p1 = test.waitFor("220");
     await test.connect(10026);

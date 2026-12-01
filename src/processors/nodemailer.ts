@@ -1,7 +1,6 @@
 import { AddressObject } from "mailparser";
 import * as nodemailer from "nodemailer";
 import type Mail from "nodemailer/lib/mailer/index.js";
-import AddressParser from "nodemailer/lib/addressparser/index.js";
 import { SmtpComponentConfig } from "../component.js";
 import { SmtpProcessor } from "../processor.js";
 import { mapAddressObjects, SmtpSession } from "../server.js";
@@ -384,7 +383,10 @@ export class NodeMailerProcessor<
 
   /**
    * Transform received email into a mail option for NodeMailer
-   * @param email
+   *
+   * Bcc recipients are not part of it: they are the envelope recipients missing from the
+   * To/Cc headers, delivered through the envelope of `getEnvelope` without a Bcc header
+   * @param session
    * @returns
    */
   static transformEmail(session: SmtpSession): Mail.Options {
@@ -392,19 +394,6 @@ export class NodeMailerProcessor<
     const addressTransformer = (a: AddressObject): string[] => {
       return a.value.map(ad => ad.address).filter((addr): addr is string => addr !== undefined);
     };
-    // If no headers we do not fill the bcc as we have no to,cc headers
-    if (email.headerLines?.length && !email.bcc) {
-      const noBcc = [email.cc, email.to].flat().filter((a): a is AddressObject => !!a);
-      const bcc: AddressObject[] = session.envelope.rcptTo
-        .filter(a => {
-          // Find address that are not included in the to/cc headers
-          return !noBcc.find(b => b.value.find(v => v.address === a.address));
-        })
-        .map(a => ({ value: AddressParser(a.address), text: a.address, html: a.address }));
-      if (bcc.length) {
-        email.bcc = bcc.length === 1 ? bcc.pop() : bcc;
-      }
-    }
     return {
       from: email.from?.text,
       to: mapAddressObjects<string[]>(email.to, addressTransformer)?.flat(),

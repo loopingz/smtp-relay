@@ -69,6 +69,42 @@ text: Text content
   }
 
   @test
+  async logsBccRecipients() {
+    const log = new LogProcessor(undefined as any, { type: "log" }, new WorkerOutput());
+    const session: SmtpSession = getFakeSession();
+    session.envelope.rcptTo = [
+      { address: "Hidden@test.com", args: false },
+      { address: "to@test.com", args: false },
+      { address: "cc@test.com", args: false },
+      { address: "hidden2@test.com", args: false }
+    ];
+    session.email!.to = { html: "", text: "", value: [{ name: "", address: "TO@test.com" }] };
+    session.email!.cc = [{ html: "", text: "", value: [{ name: "", address: "cc@test.com" }] }];
+    session.email!.headerLines = [{ key: "to", line: "To: TO@test.com" }];
+    const output = async () => {
+      const calls: any[][] = [];
+      const stub = sinon.stub(log.logger, "log").callsFake((...args: any[]) => {
+        calls.push(args);
+      });
+      try {
+        await log.onMail(session);
+      } finally {
+        stub.restore();
+      }
+      return calls[0][1] as string;
+    };
+    // The flow recipients missing from the To/Cc headers are the Bcc recipients
+    assert.ok((await output()).includes("bcc: Hidden@test.com, hidden2@test.com\n"));
+    // Every recipient is visible: no bcc line
+    session.envelope.rcptTo = [{ address: "to@test.com", args: false }];
+    assert.ok(!(await output()).includes("bcc:"));
+    // Without headers there is nothing to compare with: no bcc line
+    session.envelope.rcptTo = [{ address: "hidden@test.com", args: false }];
+    session.email!.headerLines = [];
+    assert.ok(!(await output()).includes("bcc:"));
+  }
+
+  @test
   async fallsBackToConsoleWithoutLogger() {
     // No WorkerOutput provided: the processor must fall back to the global console
     const log = new LogProcessor(undefined as any, { type: "log" }, undefined as any);

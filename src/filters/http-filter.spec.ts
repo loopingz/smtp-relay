@@ -58,7 +58,7 @@ class HttpSmtpServerTest extends SmtpTest {
   async withoutAuth() {
     defaultModules();
     let server = (this.smtpServer = new SmtpServer("./tests/http-filter.json"));
-    server.init();
+    await server.init();
     await new SmtpTest().sendEmail("test@smtp-relay.com", "recipient@domain1.com", "Coucouc");
     await new SmtpTest().failEmail("DATA", "test@smtp-relay.com", "recipient@domain2.com", "Coucouc");
   }
@@ -75,7 +75,7 @@ class HttpSmtpServerTest extends SmtpTest {
   async testAuth() {
     defaultModules();
     let server = (this.smtpServer = new SmtpServer("./tests/http-filter-with-auth.json"));
-    server.init();
+    await server.init();
     let test = new SmtpTest();
     let p1 = test.waitFor("220");
     await test.connect();
@@ -106,7 +106,7 @@ class HttpSmtpServerTest extends SmtpTest {
   async testAuthGood() {
     defaultModules();
     let server = (this.smtpServer = new SmtpServer("./tests/http-filter-with-auth.json"));
-    server.init();
+    await server.init();
     let test = new SmtpTest();
     let p1 = test.waitFor("220");
     await test.connect();

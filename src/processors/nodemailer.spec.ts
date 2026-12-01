@@ -93,74 +93,34 @@ class NodeMailerProcessorTest {
   }
 
   @test
-  async bccResolution() {
-    const session = getFakeSession();
-    let nodemailer = new NodeMailerProcessor(
+  async bccRecipientsGetTheEmailWithoutBccHeader() {
+    const nodemailer = new NodeMailerProcessor(
       undefined as any,
-      {
-        type: "nodemailer",
-        nodemailer: {
-          host: "smtp.example.com",
-          port: 587,
-          secure: false, // upgrade later with STARTTLS
-          auth: {
-            user: "username",
-            pass: "password"
-          }
-        }
-      },
+      { type: "nodemailer", nodemailer: { streamTransport: true, buffer: true } },
       new WorkerOutput()
     );
+    const send = sinon.spy(nodemailer.transporter, "sendMail");
+    const session = getFakeSession();
+    session.envelope.mailFrom = { address: "sender@test.com", args: false };
     session.envelope.rcptTo = [
       { address: "bcc@test.com", args: false },
       { address: "to@test.com", args: false },
       { address: "cc@test.com", args: false }
     ];
-    session.email!.cc = [
-      {
-        html: "",
-        text: "",
-        value: [{ name: "", address: "cc@test.com" }]
-      }
-    ];
-    session.email!.to = [
-      {
-        html: "",
-        text: "",
-        value: [{ name: "", address: "to@test.com" }]
-      }
-    ];
-    session.email!.headerLines = [{ key: "plop", line: "test" }];
-    NodeMailerProcessor.transformEmail(session);
-    assert.deepStrictEqual(session.email!.bcc, {
-      html: "bcc@test.com",
-      text: "bcc@test.com",
-      value: [
-        {
-          address: "bcc@test.com",
-          name: ""
-        }
-      ]
-    });
-  }
-
-  @test
-  async bccResolutionWithSeveralRecipients() {
-    const session = getFakeSession();
-    session.envelope.rcptTo = [
-      { address: "bcc1@test.com", args: false },
-      { address: "bcc2@test.com", args: false },
-      { address: "to@test.com", args: false }
-    ];
+    session.email!.from = { html: "", text: "sender@test.com", value: [{ name: "", address: "sender@test.com" }] };
     session.email!.to = [{ html: "", text: "", value: [{ name: "", address: "to@test.com" }] }];
-    session.email!.headerLines = [{ key: "plop", line: "test" }];
-    NodeMailerProcessor.transformEmail(session);
-    // More than one bcc: the whole array is kept instead of a single address object
-    assert.ok(Array.isArray(session.email!.bcc), "bcc should stay an array");
-    assert.deepStrictEqual(
-      (session.email!.bcc as any[]).map(b => b.text),
-      ["bcc1@test.com", "bcc2@test.com"]
-    );
+    session.email!.cc = [{ html: "", text: "", value: [{ name: "", address: "cc@test.com" }] }];
+    session.email!.headerLines = [{ key: "to", line: "To: to@test.com" }];
+    await nodemailer.onMail(session);
+    const info: any = await send.returnValues[0];
+    // The Bcc recipient is delivered through the envelope
+    assert.deepStrictEqual(info.envelope.to, ["bcc@test.com", "to@test.com", "cc@test.com"]);
+    // Without leaking it in the message headers
+    const message = info.message.toString();
+    assert.ok(!/^bcc:/im.test(message), "the Bcc header must not be sent");
+    assert.ok(!message.includes("bcc@test.com"), "the Bcc recipient must not appear in the message");
+    // Nor in the session shared with the next outputs of the flow
+    assert.strictEqual(session.email!.bcc, undefined);
   }
 
   @test

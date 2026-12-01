@@ -18,6 +18,8 @@
       ]
     }
   },
+  // Listen on every interface so the server is reachable from outside its container
+  "bind": "0.0.0.0",
   "options": {
     "disableReverseLookup": false,
     "allowInsecureAuth": true

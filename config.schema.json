@@ -58,7 +58,7 @@
         },
         "putOptions": {
           "$ref": "#/definitions/S3PutObjectOptions",
-          "description": "Extra parameters of the S3 PutObject call of `storage`\n\nOnly applied when `storage.type` is `attachments`, `text` or `html`: a `raw` email is uploaded without them"
+          "description": "Extra parameters of the S3 PutObject calls of `storage`, for every `storage.type`"
         },
         "s3client": {
           "$ref": "#/definitions/AWSClientOptions",
@@ -442,7 +442,7 @@
             "subject",
             "text"
           ],
-          "description": "Fields of the email to log, among `from`, `to`, `cc`, `subject`, `text` and `html`, fields without a value are skipped",
+          "description": "Fields of the email to log, among `from`, `to`, `cc`, `bcc`, `subject`, `text` and `html`, fields without a value are skipped\n\n`bcc` lists the recipients of the flow (RCPT TO) missing from the To and Cc headers",
           "items": {
             "type": "string"
           },
@@ -1033,7 +1033,7 @@
     },
     "SESSendRawEmailOptions": {
       "additionalProperties": {},
-      "description": "Extra parameters of the SES SendRawEmail call\n\nAny SendRawEmail parameter is accepted, the most common ones are listed. They are applied last, so they override the `RawMessage` and `Destinations` set by the processor if they define them",
+      "description": "Extra parameters of the SES SendRawEmail call\n\nAny SendRawEmail parameter is accepted, the most common ones are listed. `RawMessage` and `Destinations` are always set by the processor (the received email and the recipients the flow accepted): they are ignored if defined here",
       "properties": {
         "ConfigurationSetName": {
           "description": "Configuration set to use when sending the email",
@@ -1128,7 +1128,7 @@
         },
         "bind": {
           "default": "localhost",
-          "description": "Not used: the SMTP server listens on every network interface",
+          "description": "Address the SMTP server listens on\n\nThe default only accepts connections from the local machine: set `0.0.0.0` (IPv4) or `::` (IPv6 and IPv4) to listen on every network interface, e.g. when running in a container",
           "type": "string"
         },
         "cachePath": {

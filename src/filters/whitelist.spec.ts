@@ -12,7 +12,7 @@ class WhitelistSmtpServerTest {
   async whitelistOnSmtp() {
     defaultModules();
     let server = new SmtpServer("./tests/whitelist.json");
-    server.init();
+    await server.init();
     await new SmtpTest().failEmail("RCPT", "test@smtp-relay.com", "dest@smtp-relay.com", "Coucouc");
     await new SmtpTest().failEmail("RCPT", "test@smtp-relay.com", "recipient2@domain1.com", "Coucouc");
     await new SmtpTest().failEmail("RCPT", "test@smtp-relay.com", "recipient2@domain2.comz", "Coucouc");
@@ -26,7 +26,7 @@ class WhitelistSmtpServerTest {
   async whitelistOnIps() {
     defaultModules();
     let server = new SmtpServer("./tests/whitelist-ips.json");
-    server.init();
+    await server.init();
     await new SmtpTest().sendEmail("test@smtp-relay.com", "dest@smtp-relay.com", "Coucouc");
     console.log("CLOSING SERVER");
     server.close();

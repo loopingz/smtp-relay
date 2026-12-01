@@ -1,5 +1,6 @@
 import { SmtpComponentConfig } from "../component.js";
 import { SmtpProcessor } from "../processor.js";
+import { AddressObject } from "mailparser";
 import { SmtpSession } from "../server.js";
 import { NodeMailerProcessor } from "./nodemailer.js";
 
@@ -9,8 +10,10 @@ import { NodeMailerProcessor } from "./nodemailer.js";
 export interface LogProcessorConfig extends SmtpComponentConfig {
   type: "log";
   /**
-   * Fields of the email to log, among `from`, `to`, `cc`, `subject`, `text` and `html`,
+   * Fields of the email to log, among `from`, `to`, `cc`, `bcc`, `subject`, `text` and `html`,
    * fields without a value are skipped
+   *
+   * `bcc` lists the recipients of the flow (RCPT TO) missing from the To and Cc headers
    *
    * @default ["from", "to", "cc", "bcc", "subject", "text"]
    */
@@ -25,12 +28,32 @@ export class LogProcessor<T extends LogProcessorConfig = LogProcessorConfig> ext
   }
 
   /**
-   * Send with current NodeMailer transporter
+   * Recipients of the flow (RCPT TO) missing from the To and Cc headers
+   *
+   * An email without headers has nothing to compare with, so it has no Bcc recipient
+   * @param session
+   * @returns
+   */
+  static getBccRecipients(session: SmtpSession): string[] | undefined {
+    const email = session.email!;
+    if (!email.headerLines?.length) {
+      return undefined;
+    }
+    const visible = [email.to, email.cc]
+      .flat()
+      .filter((a): a is AddressObject => !!a)
+      .flatMap(a => a.value.map(v => v.address?.toLowerCase()));
+    const bcc = session.envelope.rcptTo.map(a => a.address).filter(a => !visible.includes(a.toLowerCase()));
+    return bcc.length ? bcc : undefined;
+  }
+
+  /**
+   * Log the fields of the email
    * @param session
    * @returns
    */
   async onMail(session: SmtpSession): Promise<void> {
-    const email = NodeMailerProcessor.transformEmail(session);
+    const email = { ...NodeMailerProcessor.transformEmail(session), bcc: LogProcessor.getBccRecipients(session) };
     let content = `Email received ${new Date().toISOString()} from ${session.remoteAddress}
 ${"-".repeat(80)}
 `;
