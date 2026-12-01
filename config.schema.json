@@ -58,7 +58,7 @@
         },
         "putOptions": {
           "$ref": "#/definitions/S3PutObjectOptions",
-          "description": "Extra parameters of the S3 PutObject call of `storage`\n\nOnly applied when `storage.type` is `attachments`, `text` or `html`: a `raw` email is uploaded without them"
+          "description": "Extra parameters of the S3 PutObject calls of `storage`, for every `storage.type`"
         },
         "s3client": {
           "$ref": "#/definitions/AWSClientOptions",

@@ -195,10 +195,7 @@ export interface AWSProcessorConfig extends CloudProcessorConfig {
    */
   s3client?: AWSClientOptions;
   /**
-   * Extra parameters of the S3 PutObject call of `storage`
-   *
-   * Only applied when `storage.type` is `attachments`, `text` or `html`:
-   * a `raw` email is uploaded without them
+   * Extra parameters of the S3 PutObject calls of `storage`, for every `storage.type`
    */
   putOptions?: S3PutObjectOptions;
   /**
@@ -245,6 +242,7 @@ export class AWSProcessor<T extends AWSProcessorConfig = AWSProcessorConfig> ext
    */
   async storeFile(destination: string, sourceFile: string): Promise<void> {
     await this.s3.putObject({
+      ...(this.config.putOptions as Partial<PutObjectCommandInput>),
       Bucket: this.config.storage!.bucket,
       Key: destination,
       Body: fs.createReadStream(sourceFile)
