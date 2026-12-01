@@ -140,3 +140,10 @@ const chips = ["connect", "MAIL FROM", "RCPT TO", "DATA"];
     </div>
   </div>
 </section>
+
+<script>
+  import { initJourney } from "../../scripts/journey";
+
+  const root = document.getElementById("journey");
+  if (root) initJourney(root);
+</script>

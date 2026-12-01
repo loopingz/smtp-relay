@@ -905,3 +905,154 @@ body.home {
     animation: none !important;
   }
 }
+
+/* Journey motion: only when the script allowed it (.js-motion), never in print. The static diagram above is the final state. */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .journey.js-motion {
+    --j-ease: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+
+  .js-motion .journey-step {
+    opacity: 0.4;
+    border-left-color: #1c3a44;
+    transition:
+      opacity 0.6s var(--j-ease),
+      border-color 0.6s var(--j-ease);
+  }
+
+  .js-motion .journey-step[data-active] {
+    opacity: 1;
+    border-left-color: var(--sr-accent);
+  }
+
+  .js-motion .journey-step[data-active] .step-index {
+    background: var(--sr-accent);
+    border-color: var(--sr-accent);
+    color: var(--sr-bg);
+  }
+
+  .js-motion .step-index {
+    transition:
+      background 0.4s var(--j-ease),
+      color 0.4s var(--j-ease),
+      border-color 0.4s var(--j-ease);
+  }
+
+  .js-motion [data-journey-part] {
+    opacity: 0.35;
+    transition: opacity 0.6s var(--j-ease);
+  }
+
+  .js-motion[data-current="session"] [data-journey-part="session"],
+  .js-motion[data-current="flows"] [data-journey-part="flows"],
+  .js-motion[data-current="filters"] [data-journey-part="filters"],
+  .js-motion[data-current="outputs"] [data-journey-part="outputs"] {
+    opacity: 1;
+  }
+
+  /* Verdicts are stamped when the email reaches the gate. */
+  .js-motion .j-verdict {
+    opacity: 0;
+    transition: opacity 0.5s var(--j-ease) 0.5s;
+  }
+
+  .js-motion:is([data-current="filters"], [data-current="outputs"]) .j-verdict {
+    opacity: 1;
+  }
+
+  /* The envelopes. Positions are the top-left corner in the diagram's own units. */
+  .js-motion [data-journey-envelope] {
+    transition:
+      transform 0.9s var(--j-ease),
+      opacity 0.5s var(--j-ease);
+    transform: translate(184px, 100px);
+  }
+
+  .js-motion [data-journey-envelope][data-lane="support"],
+  .js-motion [data-journey-envelope][data-lane="archive"],
+  .js-motion [data-journey-envelope][data-lane="out1"],
+  .js-motion [data-journey-envelope][data-lane="out2"] {
+    opacity: 0;
+  }
+
+  .js-motion[data-current="flows"] [data-journey-envelope] {
+    transform: translate(184px, 208px);
+  }
+  .js-motion[data-current="flows"] [data-lane="support"] {
+    transform: translate(64px, 208px);
+    opacity: 1;
+  }
+  .js-motion[data-current="flows"] [data-lane="archive"] {
+    transform: translate(304px, 208px);
+    opacity: 1;
+  }
+
+  .js-motion[data-current="filters"] [data-journey-envelope],
+  .js-motion[data-current="outputs"] [data-journey-envelope] {
+    transform: translate(184px, 296px);
+    transition-delay: 0.15s;
+  }
+  .js-motion[data-current="filters"] [data-lane="support"],
+  .js-motion[data-current="outputs"] [data-lane="support"],
+  .js-motion[data-current="filters"] [data-lane="out1"],
+  .js-motion[data-current="outputs"] [data-lane="out1"] {
+    transform: translate(64px, 296px);
+  }
+  .js-motion[data-current="filters"] [data-lane="archive"],
+  .js-motion[data-current="outputs"] [data-lane="archive"],
+  .js-motion[data-current="filters"] [data-lane="out2"],
+  .js-motion[data-current="outputs"] [data-lane="out2"] {
+    transform: translate(304px, 296px);
+  }
+  .js-motion[data-current="filters"] [data-lane="support"],
+  .js-motion[data-current="filters"] [data-lane="archive"] {
+    opacity: 1;
+  }
+
+  /* The refused envelope stays at the gate, dimmed, with an amber outline. */
+  .js-motion[data-current="filters"] [data-lane="billing"] .j-envelope-body,
+  .js-motion[data-current="outputs"] [data-lane="billing"] .j-envelope-body {
+    stroke: var(--sr-accent);
+    stroke-width: 2;
+    fill: var(--sr-bg);
+    transition: fill 0.5s var(--j-ease) 0.9s;
+  }
+  .js-motion[data-current="filters"] [data-lane="billing"] .j-envelope-flap,
+  .js-motion[data-current="outputs"] [data-lane="billing"] .j-envelope-flap {
+    stroke: var(--sr-accent);
+  }
+  .js-motion[data-current="outputs"] [data-lane="billing"] {
+    opacity: 0.3;
+  }
+
+  /* Fan out: the accepted copies leave the gate for the four outputs. */
+  .js-motion[data-current="outputs"] [data-lane="support"] {
+    transform: translate(46px, 411px);
+    opacity: 1;
+  }
+  .js-motion[data-current="outputs"] [data-lane="out1"] {
+    transform: translate(138px, 411px);
+    opacity: 1;
+  }
+  .js-motion[data-current="outputs"] [data-lane="out2"] {
+    transform: translate(230px, 411px);
+    opacity: 1;
+  }
+  .js-motion[data-current="outputs"] [data-lane="archive"] {
+    transform: translate(322px, 411px);
+    opacity: 1;
+  }
+  .js-motion[data-current="outputs"] [data-lane="out1"],
+  .js-motion[data-current="outputs"] [data-lane="out2"] {
+    transition-delay: 0.1s;
+  }
+}
+
+@media print {
+  .js-motion .journey-step,
+  .js-motion [data-journey-part],
+  .js-motion .j-verdict {
+    opacity: 1 !important;
+  }
+}

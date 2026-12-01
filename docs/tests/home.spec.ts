@@ -80,3 +80,39 @@ test("no horizontal scroll at 375 px", async ({ page }) => {
   }));
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 });
+
+const STEPS = ["session", "flows", "filters", "outputs"];
+
+test.describe("life of an email animation", () => {
+  test("scrolling to a step makes it the active one", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#journey")).toHaveClass(/js-motion/);
+    for (const step of STEPS) {
+      const el = page.locator(`#journey [data-step="${step}"]`);
+      await el.evaluate(e => e.scrollIntoView({ block: "center" }));
+      await expect(el).toHaveAttribute("data-active", "");
+      await expect(page.locator("#journey [data-step][data-active]")).toHaveCount(1);
+    }
+    await expect(page.locator('#journey [data-journey-part="outputs"]')).toHaveCSS("opacity", "1");
+  });
+
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("nothing animates and every step is fully visible", async ({ page }) => {
+      await page.goto("/");
+      await page.locator("#journey").scrollIntoViewIfNeeded();
+      await expect(page.locator("#journey")).not.toHaveClass(/js-motion/);
+      const running = await page.evaluate(() => document.querySelector("#journey")!.getAnimations({ subtree: true }).length);
+      expect(running).toBe(0);
+      for (const step of STEPS) {
+        const el = page.locator(`#journey [data-step="${step}"]`);
+        await expect(el).toBeVisible();
+        await expect(el).toHaveCSS("opacity", "1");
+      }
+      for (const part of await page.locator("#journey [data-journey-part]").all()) {
+        await expect(part).toHaveCSS("opacity", "1");
+      }
+    });
+  });
+});
