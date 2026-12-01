@@ -21,6 +21,12 @@ The goal is to have a dynamic SMTP server that can either be:
 - Used to relay SMTP protocol to an SES API call (original goal of `aws-smtp-relay`).
 - Used to simulate some Incoming capabilities of AWS SES, like `mail2s3` or `mail2sqs`, and similar `mail2gcpstorage` and `mail2gcppubsub`.
 
+### What is smtp-relay? (1 min 22 s)
+
+[![What is smtp-relay: watch the video on YouTube](https://img.youtube.com/vi/SvAvkW9fNxY/maxresdefault.jpg)](https://youtu.be/SvAvkW9fNxY)
+
+<sub>The narration is an AI-generated voice.</sub>
+
 <details>
 <summary><h2>Quick Start</h2></summary>
 
