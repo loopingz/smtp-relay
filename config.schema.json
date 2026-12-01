@@ -1128,7 +1128,7 @@
         },
         "bind": {
           "default": "localhost",
-          "description": "Not used: the SMTP server listens on every network interface",
+          "description": "Address the SMTP server listens on\n\nThe default only accepts connections from the local machine: set `0.0.0.0` (IPv4) or `::` (IPv6 and IPv4) to listen on every network interface, e.g. when running in a container",
           "type": "string"
         },
         "cachePath": {

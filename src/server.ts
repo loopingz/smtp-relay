@@ -313,7 +313,10 @@ export interface SmtpConfig {
    */
   port?: number;
   /**
-   * Not used: the SMTP server listens on every network interface
+   * Address the SMTP server listens on
+   *
+   * The default only accepts connections from the local machine: set `0.0.0.0` (IPv4) or `::`
+   * (IPv6 and IPv4) to listen on every network interface, e.g. when running in a container
    *
    * @default localhost
    */
@@ -500,7 +503,12 @@ export class SmtpServer {
     }
   }
 
-  init() {
+  /**
+   * Start the SMTP server
+   *
+   * @returns a promise resolved once the server listens on `bind`:`port`
+   */
+  init(): Promise<void> {
     this.config.options.loggers!.forEach(logger => {
       if (logger.type === "CONSOLE") {
         // Constructor registers itself on the WorkerOutput as a side effect
@@ -532,8 +540,12 @@ export class SmtpServer {
     this.server.on("error", err => {
       this.logger.log("ERROR", err.message);
     });
-    this.server.listen(this.config.port);
-    this.logger.log("INFO", `smtp-relay listening on ${this.config.port}`);
+    return new Promise<void>(resolve => {
+      this.server.listen(this.config.port, this.config.bind, () => {
+        this.logger.log("INFO", `smtp-relay listening on ${this.config.bind}:${this.config.port}`);
+        resolve();
+      });
+    });
   }
 
   /**
