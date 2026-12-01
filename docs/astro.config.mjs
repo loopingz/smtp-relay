@@ -36,15 +36,10 @@ export default defineConfig({
           href: "https://github.com/loopingz/smtp-relay"
         }
       ],
-      // Dark only: drop any stored or OS light preference before first paint.
-      head: [
-        {
-          tag: "script",
-          content:
-            "try{localStorage.removeItem('starlight-theme')}catch(e){}document.documentElement.dataset.theme='dark';"
-        }
-      ],
+      // Dark only: ThemeProvider forces data-theme="dark"; a single code theme means no light code CSS is emitted.
+      expressiveCode: { themes: ["starlight-dark"] },
       components: {
+        ThemeProvider: "./src/components/ThemeProvider.astro",
         ThemeSelect: "./src/components/ThemeSelect.astro",
         Head: "./src/components/Head.astro",
         SkipLink: "./src/components/SkipLink.astro"

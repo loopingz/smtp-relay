@@ -1,0 +1,13 @@
+---
+// Dark only. Replaces Starlight's ThemeProvider, which would pick the light theme for visitors whose OS prefers
+// it. This is the single place the theme is decided: it runs inline in <head>, before first paint.
+---
+
+<script is:inline>
+  (() => {
+    try {
+      localStorage.removeItem("starlight-theme");
+    } catch (e) {}
+    document.documentElement.dataset.theme = "dark";
+  })();
+</script>
