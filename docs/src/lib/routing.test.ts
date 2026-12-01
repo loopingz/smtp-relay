@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import { DEMO_FLOWS, route } from "./routing";
+import { DEMO_CONFIG } from "./routing-demo-config";
 
 const names = (r: ReturnType<typeof route>) => r.flows.map(f => f.name);
 
@@ -38,5 +40,16 @@ describe("route", () => {
     const r = route(["billing@mydomain.com", "someone@elsewhere.org"], DEMO_FLOWS);
     expect(names(r)).toEqual(["billing", "archive"]);
     expect(r.refused).toEqual(["someone@elsewhere.org"]);
+  });
+});
+
+describe("demo configuration", () => {
+  it("shows the flows the demo routes with", () => {
+    const config = parse(DEMO_CONFIG) as { flows: Record<string, { filters: { type: string; to: string[] }[] }> };
+    expect(Object.keys(config.flows)).toEqual(DEMO_FLOWS.map(f => f.name));
+    for (const flow of DEMO_FLOWS) {
+      const whitelist = config.flows[flow.name].filters.find(f => f.type === "whitelist")!;
+      expect(whitelist.to, flow.name).toEqual(flow.to);
+    }
   });
 });

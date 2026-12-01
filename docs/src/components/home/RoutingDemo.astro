@@ -1,38 +1,9 @@
 ---
 import { validateSnippet } from "../../lib/configs";
+import { DEMO_CONFIG as config } from "../../lib/routing-demo-config";
+import { DEMO_FLOWS } from "../../lib/routing";
 
 // Static final state: an email to support@mydomain.com. The script makes the recipients interactive.
-const config = `$schema: https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json
-flows:
-  support:
-    filters:
-      - type: whitelist
-        to: ["support@mydomain.com"]
-    outputs:
-      - type: aws
-        pubsub:
-          topic: https://sqs.us-east-1.amazonaws.com/123456789012/support
-  billing:
-    filters:
-      - type: whitelist
-        to: ["billing@mydomain.com"]
-    outputs:
-      - type: aws
-        pubsub:
-          topic: https://sqs.us-east-1.amazonaws.com/123456789012/billing
-  archive:
-    filters:
-      - type: whitelist
-        to: ["regexp:.*@mydomain.com"]
-    outputs:
-      - type: aws
-        storage:
-          bucket: mydomain-mail-archive
-          path: \${iso8601}_\${id}.eml
-bind: 0.0.0.0
-options:
-  authOptional: true
-`;
 validateSnippet(config, "yaml", "home page routing demo");
 
 const recipients = [
@@ -41,10 +12,12 @@ const recipients = [
   { address: "alice@mydomain.com", selected: false },
   { address: "someone@elsewhere.org", selected: false }
 ];
+// The displayed rule comes from DEMO_FLOWS, the data the script routes with; a unit test ties it to the YAML.
+const ruleOf = (name: string) => DEMO_FLOWS.find(f => f.name === name)!.to.join(", ");
 const flows = [
-  { name: "support", rule: "support@mydomain.com", output: "sqs-support", outputLabel: "SQS queue support", state: "accepted" },
-  { name: "billing", rule: "billing@mydomain.com", output: "sqs-billing", outputLabel: "SQS queue billing", state: "idle" },
-  { name: "archive", rule: "regexp:.*@mydomain.com", output: "s3-archive", outputLabel: "S3 bucket archive", state: "accepted" }
+  { name: "support", rule: ruleOf("support"), output: "sqs-support", outputLabel: "SQS queue support", state: "accepted" },
+  { name: "billing", rule: ruleOf("billing"), output: "sqs-billing", outputLabel: "SQS queue billing", state: "idle" },
+  { name: "archive", rule: ruleOf("archive"), output: "s3-archive", outputLabel: "S3 bucket archive", state: "accepted" }
 ];
 ---
 
