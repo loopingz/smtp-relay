@@ -96,6 +96,31 @@ test.describe("life of an email animation", () => {
     await expect(page.locator('#journey [data-journey-part="outputs"]')).toHaveCSS("opacity", "1");
   });
 
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test("scrolling reaches the filter gate then the outputs, with verdicts shown", async ({ page }) => {
+      await page.goto("/");
+      const journey = page.locator("#journey");
+      for (const step of ["filters", "outputs"]) {
+        await journey.locator(`[data-step="${step}"]`).evaluate(e => e.scrollIntoView({ block: "center" }));
+        await expect(journey).toHaveAttribute("data-current", step);
+        await expect(journey.locator(`[data-step="${step}"]`)).toHaveAttribute("data-active", "");
+        for (const verdict of await journey.locator(".j-verdict").all()) await expect(verdict).toHaveCSS("opacity", "1");
+      }
+    });
+
+    test("a deep link below the journey shows its final state, and scrolling up follows", async ({ page }) => {
+      await page.goto("/#routing-demo");
+      const journey = page.locator("#journey");
+      await expect(journey).toHaveAttribute("data-current", "outputs");
+      for (const verdict of await journey.locator(".j-verdict").all()) await expect(verdict).toHaveCSS("opacity", "1");
+      await journey.locator('[data-step="session"]').evaluate(e => e.scrollIntoView({ block: "center" }));
+      await expect(journey).toHaveAttribute("data-current", "session");
+      await expect(journey.locator("[data-step][data-active]")).toHaveCount(1);
+    });
+  });
+
   test.describe("with reduced motion", () => {
     test.use({ reducedMotion: "reduce" });
 

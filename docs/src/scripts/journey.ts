@@ -24,7 +24,6 @@ export function initJourney(root: HTMLElement): () => void {
   }
 
   root.classList.add("js-motion");
-  const visible = new Set<HTMLElement>();
   let current: string | null = null;
   let frame = 0;
 
@@ -39,13 +38,15 @@ export function initJourney(root: HTMLElement): () => void {
     root.dataset.current = name;
   };
 
-  // Of the steps in view, the one nearest the middle of the viewport is the current one.
+  // The step nearest the middle of the viewport is the current one. Steps never need a minimum visible
+  // ratio: above the journey that is the first step, below it the last (a deep link further down the page
+  // shows the final state), and between them it follows the scroll whatever the step heights.
   const update = () => {
     frame = 0;
     const middle = window.innerHeight / 2;
-    let best: HTMLElement | null = null;
+    let best = steps[0];
     let bestDistance = Infinity;
-    for (const step of visible) {
+    for (const step of steps) {
       const rect = step.getBoundingClientRect();
       const distance = Math.abs(rect.top + rect.height / 2 - middle);
       if (distance < bestDistance) {
@@ -53,31 +54,21 @@ export function initJourney(root: HTMLElement): () => void {
         bestDistance = distance;
       }
     }
-    if (best) activate(best);
+    activate(best);
   };
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(update);
   };
 
-  // Only steps at least 60% in view take part, so a step peeking in at the edge never steals the highlight.
-  const filtered = new IntersectionObserver(
-    entries => {
-      for (const entry of entries) {
-        if (entry.intersectionRatio >= 0.6) visible.add(entry.target as HTMLElement);
-        else visible.delete(entry.target as HTMLElement);
-      }
-      schedule();
-    },
-    { threshold: [0.6] }
-  );
-  for (const step of steps) filtered.observe(step);
+  // The observer wakes the update as steps enter and leave; scroll and resize keep it following in between.
+  const observer = new IntersectionObserver(schedule, { threshold: [0, 0.25, 0.6, 1] });
+  for (const step of steps) observer.observe(step);
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", schedule);
-  // Start on the first step so the diagram reads from the beginning.
-  activate(steps[0]);
+  update();
 
   return () => {
-    filtered.disconnect();
+    observer.disconnect();
     window.removeEventListener("scroll", schedule);
     window.removeEventListener("resize", schedule);
     if (frame) cancelAnimationFrame(frame);
