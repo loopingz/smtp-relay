@@ -187,9 +187,21 @@ export interface SmtpSession extends SMTPServerSession {
    */
   emailPath?: string;
   /**
-   * Current flows status within the relay
+   * Current flows status within the relay, from the filters that are not recipient based
+   * (connection, authentication, sender and data)
+   *
+   * A flow refused by an AND filter is removed
    */
   flows: { [key: string]: "PENDING" | "ACCEPTED" };
+  /**
+   * Recipients of the current transaction per flow
+   *
+   * Each RCPT TO is evaluated by every flow on its own: an address absent from a flow
+   * was refused by it, PENDING ones wait for a decision of the DATA filters.
+   * Once the data is received, only the ACCEPTED recipients are kept and the outputs of a
+   * flow only receive the recipients it accepted.
+   */
+  recipients?: { [flow: string]: { [address: string]: "PENDING" | "ACCEPTED" } };
   /**
    * Context
    */
@@ -340,34 +352,124 @@ export class SmtpServer {
     ]);
   }
 
+  /**
+   * Run the filters of a flow for one event and combine their answers with the flow operator
+   *
+   * @returns true if accepted, false if refused, undefined if no filter gave an answer
+   */
+  private async runFilters(
+    flow: SmtpFlow,
+    evt: "Auth" | "MailFrom" | "RcptTo" | "Data" | "Connect" | "Close",
+    args: any[]
+  ): Promise<boolean | undefined> {
+    let verdict: boolean | undefined;
+    for (let filter of flow.filters) {
+      const method = `on${evt}` as keyof SmtpFilter;
+      let res = await this.withTimeout(
+        (filter[method] as (...a: any[]) => Promise<boolean | undefined>)(...args, flow.name),
+        `Filter '${filter.config.type}' on ${evt}`
+      );
+      // If undefined the filter is not giving an answer so skipping
+      if (res === undefined) {
+        continue;
+      }
+      if (flow.config.filtersOperator === "OR") {
+        verdict ||= res;
+      } else if (!res) {
+        return false;
+      } else {
+        verdict = true;
+      }
+    }
+    return verdict;
+  }
+
+  /**
+   * Apply the filters of every flow for an event that concerns the whole session
+   * (connection, authentication, sender or data)
+   */
   async filter(evt: "Auth" | "MailFrom" | "RcptTo" | "Data" | "Connect" | "Close", session: SmtpSession, args: any[]) {
     for (let name in this.flows) {
       let flow = this.flows[name];
       if (session.flows[name] === "ACCEPTED" && flow.config.filtersOperator === "OR") {
         continue;
       }
-      for (let filter of flow.filters) {
-        const method = `on${evt}` as keyof SmtpFilter;
-        let res = await this.withTimeout(
-          (filter[method] as (...a: any[]) => Promise<boolean | undefined>)(...args, name),
-          `Filter '${filter.config.type}' on ${evt}`
-        );
-        // If undefined the filter is not giving an answer so skipping
-        if (res === undefined) {
-          continue;
-        }
-        if (flow.config.filtersOperator === "OR") {
-          if (res) {
-            session.flows[name] = "ACCEPTED";
-          }
-        } else if (!res) {
-          delete session.flows[name];
-          break;
-        } else {
-          session.flows[name] = "ACCEPTED";
-        }
+      const verdict = await this.runFilters(flow, evt, args);
+      if (verdict) {
+        session.flows[name] = "ACCEPTED";
+      } else if (verdict === false && flow.config.filtersOperator !== "OR") {
+        delete session.flows[name];
       }
     }
+  }
+
+  /**
+   * Evaluate one RCPT TO in every flow, independently of the other recipients
+   *
+   * A flow refused for the session does not get the recipient. Otherwise the recipient is
+   * refused if the RcptTo filters refuse it (AND), accepted if they or the session filters
+   * accepted it, and pending until the DATA filters otherwise.
+   *
+   * @returns true if at least one flow may still deliver to this recipient
+   */
+  async filterRecipient(address: SMTPServerAddress, session: SmtpSession): Promise<boolean> {
+    const recipients = (session.recipients ??= {});
+    let kept = false;
+    for (let name in this.flows) {
+      const flow = this.flows[name];
+      const status = session.flows[name];
+      delete recipients[name]?.[address.address];
+      if (status === undefined) {
+        continue;
+      }
+      let accepted = status === "ACCEPTED";
+      if (!accepted || flow.config.filtersOperator !== "OR") {
+        const verdict = await this.runFilters(flow, "RcptTo", [address, session]);
+        if (verdict === false && flow.config.filtersOperator !== "OR") {
+          continue;
+        }
+        accepted ||= verdict === true;
+      }
+      (recipients[name] ??= {})[address.address] = accepted ? "ACCEPTED" : "PENDING";
+      kept = true;
+    }
+    return kept;
+  }
+
+  /**
+   * Once the DATA filters ran, keep for each flow only the recipients it accepted
+   *
+   * @returns true if at least one recipient is delivered by a flow
+   */
+  resolveRecipients(session: SmtpSession): boolean {
+    const recipients = (session.recipients ??= {});
+    for (const name of Object.keys(recipients)) {
+      const status = session.flows[name];
+      const accepted = Object.keys(recipients[name]).filter(
+        a => status === "ACCEPTED" || (status !== undefined && recipients[name][a] === "ACCEPTED")
+      );
+      if (accepted.length) {
+        recipients[name] = Object.fromEntries(accepted.map(a => [a, "ACCEPTED" as const]));
+      } else {
+        delete recipients[name];
+      }
+    }
+    const routed = new Set(Object.values(recipients).flatMap(r => Object.keys(r)));
+    session.envelope.rcptTo
+      .filter(a => !routed.has(a.address))
+      .forEach(a => this.logger.log("INFO", `No flow accepted the recipient ${a.address}, it is not delivered`));
+    return routed.size > 0;
+  }
+
+  /**
+   * Recipients a flow delivers to: the ones it accepted, or the whole envelope when
+   * the session was not routed per recipient
+   */
+  static getFlowRecipients(session: SmtpSession, flow: string): SMTPServerAddress[] {
+    if (!session.recipients) {
+      return session.envelope.rcptTo;
+    }
+    return session.envelope.rcptTo.filter(a => session.recipients![flow]?.[a.address] === "ACCEPTED");
   }
 
   /**
@@ -380,6 +482,7 @@ export class SmtpServer {
       session.time = new Date();
       session.flows = {};
       session.context = {};
+      session.recipients = {};
       Object.keys(this.flows).forEach(n => (session.flows[n] = "PENDING"));
       await this.filter("Connect", session, [session]);
       this.manageCallback(session, callback);
@@ -442,20 +545,12 @@ export class SmtpServer {
     writestream.on("finish", async () => {
       session.email = await simpleParser(fs.createReadStream(session.emailPath!));
       await this.filter("Data", session, [session]);
-      // If no decision made after RCPT TO we consider refused
-      for (let name in session.flows) {
-        // Skip any flow that was not accepted explicitely
-        if (session.flows[name] === "PENDING") {
-          delete session.flows[name];
-        }
+      // Recipients without an explicit decision after DATA are refused
+      if (!this.resolveRecipients(session)) {
+        this.refuse(session, callback);
+        return;
       }
-      this.manageCallback(session, err => {
-        if (err) {
-          callback(err);
-          return;
-        }
-        this.processAndCleanup(session).then(() => callback(), callback);
-      });
+      this.processAndCleanup(session).then(() => callback(), callback);
     });
 
     stream.on("error", err => {
@@ -498,6 +593,17 @@ export class SmtpServer {
    */
   async onEvent(evt: "MailFrom" | "RcptTo", param: SMTPServerAddress, session: SmtpSession, callback: SmtpCallback) {
     try {
+      if (evt === "RcptTo") {
+        // Each recipient is routed on its own, refuse it if no flow takes it
+        if (await this.filterRecipient(param, session)) {
+          callback();
+        } else {
+          this.refuse(session, callback, { stage: evt, address: param });
+        }
+        return;
+      }
+      // A new transaction starts: recipients are evaluated again
+      session.recipients = {};
       await this.filter(evt, session, [param, session]);
       // Send an error if no more flows are active
       this.manageCallback(session, callback, { stage: evt, address: param });
@@ -525,20 +631,30 @@ export class SmtpServer {
    * @param session
    */
   async onDataRead(session: SmtpSession) {
-    // We filter here as we can have several RCPT TO
     for (let name in session.flows) {
       let flow = this.flows[name];
+      // A flow only delivers to the recipients it accepted
+      const rcptTo = SmtpServer.getFlowRecipients(session, name);
+      if (session.recipients && rcptTo.length === 0) {
+        continue;
+      }
+      // Outputs get their own view so they cannot see nor alter the other flows recipients
+      const flowSession: SmtpSession = {
+        ...session,
+        envelope: { ...session.envelope, rcptTo },
+        email: session.email && { ...session.email }
+      };
       this.counter?.inc({ status: "accepted", flow: name });
       this.logger.log(
         "INFO",
         `Accepting mail from ${
           session.envelope.mailFrom ? session.envelope.mailFrom.address : "unknown"
-        } to ${session.envelope.rcptTo.map(a => a.address).join(",")} (${session.clientHostname})`
+        } to ${rcptTo.map(a => a.address).join(",")} (${session.clientHostname}) in flow ${name}`
       );
       for (let output of flow.outputs) {
         this.logger.log("DEBUG", `Output[${output.name}] triggered`);
         try {
-          await output.onMail(session);
+          await output.onMail(flowSession);
         } catch (err) {
           this.logger.log("ERROR", `Flow(${name}) Output(${output.name})`, err);
           this.counter?.inc({ status: "error", flow: name, output: output.name });
@@ -561,25 +677,40 @@ export class SmtpServer {
     rejected?: { stage: "MailFrom" | "RcptTo"; address: SMTPServerAddress }
   ) {
     if (Object.keys(session.flows).length === 0) {
-      this.counter?.inc({ status: "rejected" });
-      const from =
-        rejected?.stage === "MailFrom"
-          ? rejected.address.address
-          : (session.envelope.mailFrom || { address: "unknown" }).address;
-      const to = session.envelope.rcptTo.map(a => a.address);
-      if (rejected?.stage === "RcptTo") {
-        to.push(rejected.address.address);
-      }
-      this.logger.log(
-        "INFO",
-        `Rejecting mail from ${from} to ${to.join(",")} (${session.clientHostname})${
-          rejected ? ` at ${rejected.stage}` : ""
-        }`
-      );
-      callback(new Error("Message refused"));
+      this.refuse(session, callback, rejected);
     } else {
       callback();
     }
+  }
+
+  /**
+   * Call back with a refusal and log it
+   *
+   * @param session
+   * @param callback
+   * @param rejected the stage and address being evaluated
+   */
+  refuse(
+    session: SmtpSession,
+    callback: SmtpCallback,
+    rejected?: { stage: "MailFrom" | "RcptTo"; address: SMTPServerAddress }
+  ) {
+    this.counter?.inc({ status: "rejected" });
+    const from =
+      rejected?.stage === "MailFrom"
+        ? rejected.address.address
+        : (session.envelope.mailFrom || { address: "unknown" }).address;
+    const to = session.envelope.rcptTo.map(a => a.address);
+    if (rejected?.stage === "RcptTo") {
+      to.push(rejected.address.address);
+    }
+    this.logger.log(
+      "INFO",
+      `Rejecting mail from ${from} to ${to.join(",")} (${session.clientHostname})${
+        rejected ? ` at ${rejected.stage}` : ""
+      }`
+    );
+    callback(new Error("Message refused"));
   }
 
   /**

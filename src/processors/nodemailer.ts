@@ -138,10 +138,34 @@ export class NodeMailerProcessor<
    */
   async onMail(session: SmtpSession): Promise<void> {
     const domain = (<any>session.envelope.mailFrom.valueOf()).address.split("@").pop();
+    const mail = NodeMailerProcessor.transformEmail(session);
     await this.transporter.sendMail({
-      ...NodeMailerProcessor.transformEmail(session),
+      ...mail,
+      envelope: NodeMailerProcessor.getEnvelope(mail, session, this.config.override),
       ...this.config.override,
       dkim: this.getDkimForDomain(domain)
     });
+  }
+
+  /**
+   * Deliver to the envelope recipients (the ones accepted by the flow), not to the
+   * To/Cc headers that nodemailer would use otherwise
+   *
+   * An `override` redefining the recipients or the envelope keeps control of the delivery
+   *
+   * @param mail
+   * @param session
+   * @param override
+   * @returns
+   */
+  static getEnvelope(
+    mail: Mail.Options,
+    session: SmtpSession,
+    override: Mail.Options = {}
+  ): Mail.Options["envelope"] | undefined {
+    if ((["to", "cc", "bcc", "envelope"] as const).some(k => override[k] !== undefined)) {
+      return undefined;
+    }
+    return { from: mail.from, to: session.envelope.rcptTo.map(a => a.address) };
   }
 }
