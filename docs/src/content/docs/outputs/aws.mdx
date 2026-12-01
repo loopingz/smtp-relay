@@ -1,0 +1,104 @@
+---
+title: aws
+description: Send emails with Amazon SES, store them in Amazon S3, and send CloudEvents to Amazon SQS.
+---
+
+import ConfigFile from "../../../components/ConfigFile.astro";
+import ConfigSnippet from "../../../components/ConfigSnippet.astro";
+import OptionsTable from "../../../components/OptionsTable.astro";
+
+export const yaml1 = `$schema: https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json
+flows:
+  inbound:
+    filters:
+      - type: whitelist
+        to: ["regexp:.*@mydomain.com"]
+    outputs:
+      - type: aws
+        storage:
+          bucket: mydomain-inbound
+          path: inbound/\${iso8601}_\${id}.eml
+        putOptions:
+          ServerSideEncryption: AES256
+        pubsub:
+          topic: https://sqs.eu-west-1.amazonaws.com/123456789012/inbound-emails
+        s3client:
+          region: eu-west-1
+        sqsclient:
+          region: eu-west-1
+bind: 0.0.0.0
+options:
+  authOptional: true
+`;
+
+The `aws` output does up to three things for each email, in this order, each when its option is set:
+
+1. `storage`: store the email, or a part of it, in an Amazon S3 bucket;
+2. `pubsub`: send a [CloudEvent](/filters/http-filter/#the-cloudevent) describing the email to an Amazon SQS
+   queue;
+3. `ses`: send the email with Amazon SES `SendRawEmail`.
+
+## When to use it
+
+- An SMTP endpoint for applications that should send through SES without the SES API or SMTP credentials: the
+  relay uses an IAM role. See [replacing aws-smtp-relay](/guides/replace-aws-smtp-relay/).
+- Receive emails for your domain into S3 and process them from a queue, similar to SES receiving rules.
+
+## Credentials and region
+
+The output creates one AWS SDK client per service. Credentials and region come from the SDK default chain:
+environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`…), shared config files, or the
+role of the container or instance. `s3client`, `sqsclient` and `sesClient` pass options to each client, such as
+the `region` of the SES identity or an `endpoint` for a local emulator.
+
+## SES
+
+With `"ses": true`, the email is sent as received (with the server's [header changes](/concepts/options/#headers-mailheaders))
+to the recipients the flow accepted (`RCPT TO`), blind copies included. SES needs the sender to be a verified
+identity, and the account to be out of the SES sandbox to send to any address.
+
+`sendRawEmailOptions` adds parameters to the `SendRawEmail` call, such as a configuration set or the ARNs used to
+send through an identity of another account. They cannot change the message or the recipients.
+
+## S3
+
+`storage.type` selects what is stored:
+
+| `type` | Stored object |
+| --- | --- |
+| `raw` (default) | the whole email; with `addRawHeaders` (default `true`), `X-smtp-relay-*` headers are added at the top: `RCPT_TO` (one per recipient of the flow), `MAIL_FROM`, `USER` (if authenticated), `CLIENT_HOSTNAME` and `HELO` |
+| `attachments` | one object per attachment; put `${attachment}` in `path` so they do not overwrite each other |
+| `text` | the text body, if any |
+| `html` | the HTML body, if any |
+
+`storage.path` is the object key and accepts the [path variables](/concepts/variables/). `putOptions` adds
+parameters to every `PutObject` call: storage class, encryption, ACL, metadata, tags.
+
+## SQS
+
+`pubsub.topic` is the queue URL, for example `https://sqs.us-east-1.amazonaws.com/123456789012/emails`. The message
+body is the CloudEvent, in JSON. It does not contain the S3 object key: use a key the consumer can rebuild from
+the CloudEvent, such as `${iso8601}_${id}` (from its `time` and `data.server.id`). `sendMessageOptions` adds parameters to the `SendMessage` call,
+such as the `MessageGroupId` a FIFO queue requires.
+
+## Options
+
+<OptionsTable definition="AWSProcessorConfig" />
+
+## Examples
+
+Relay every email to SES, the setup of the former aws-smtp-relay:
+
+<ConfigFile name="aws-smtp-relay.jsonc" />
+
+Send through an SES identity owned by another AWS account, with sending authorization:
+
+<ConfigFile name="aws-ses-cross-account.jsonc" />
+
+Receive emails for a domain: store them in S3, then notify a queue:
+
+<ConfigSnippet
+  lang="yaml"
+  title="mail2s3.yaml"
+  code={yaml1}
+/>

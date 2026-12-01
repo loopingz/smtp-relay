@@ -1,0 +1,88 @@
+---
+title: http-auth
+description: Check SMTP credentials against an HTTP endpoint.
+---
+
+import ConfigSnippet from "../../../components/ConfigSnippet.astro";
+import OptionsTable from "../../../components/OptionsTable.astro";
+
+export const jsonc1 = `{
+  "$schema": "https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json",
+  "flows": {
+    "relay": {
+      "filters": [
+        {
+          "type": "http-auth",
+          "url": "https://auth.example.com/smtp/login",
+          "credentialsMethod": "JSON",
+          // Sends {"login": "...", "secret": "..."}
+          "userField": "$.login",
+          "passwordField": "$.secret",
+          // Accept only if the response is {"result": {"allowed": "yes"}}
+          "json_result": { "path": "$.result.allowed", "value": "yes" },
+          "hmac": { "secret": "change-me" }
+        }
+      ],
+      "outputs": [{ "type": "aws", "ses": true }]
+    }
+  },
+  "bind": "0.0.0.0",
+  "options": {
+    "allowInsecureAuth": false
+  }
+}`;
+
+The `http-auth` filter sends the username and password of the `AUTH` command to an HTTP endpoint. The
+authentication is accepted when the endpoint answers with a `2xx` status and, with `json_result`, when the JSON
+response holds the expected value. Otherwise it is refused with `535`.
+
+## When to use it
+
+When the accounts live in another system: an identity provider, an application that already checks passwords, a
+small service in front of a user database. For one shared account, [static-auth](/filters/static-auth/) needs no
+endpoint.
+
+## How the credentials are sent
+
+`credentialsMethod` selects the request:
+
+| `credentialsMethod` | Request | Default `method` |
+| --- | --- | --- |
+| `BASIC_AUTH` (default) | `Authorization: Basic <base64 of username:password>` header, no body | `GET` |
+| `JSON` | JSON body, the username at `userField` (`$.username`) and the password at `passwordField` (`$.password`) | `POST` |
+| `FORM_URLENCODED` | `application/x-www-form-urlencoded` body, fields `userField` (`username`) and `passwordField` (`password`) | `POST` |
+
+With `JSON`, the fields are dot separated paths: `$.user.login` sends `{"user": {"login": "…"}}`. `GET` is only
+possible with `BASIC_AUTH`; the server does not start with another combination.
+
+With `json_result` (only with `JSON`), a `2xx` answer is not enough: the response is read as JSON, and the value at
+`json_result.path` must equal `json_result.value`. The comparison is strict and `value` is a string: a JSON `true` in
+the response does not equal `"true"`.
+
+## Signing the requests
+
+With `hmac`, each request carries two headers so the endpoint can check that it comes from smtp-relay:
+
+- `X-SMTP-RELAY-TIME`: the time of the request, in milliseconds since the epoch;
+- `X-SMTP-RELAY` (or the name in `hmac.header`): the hex HMAC, with `hmac.secret` and `hmac.algo` (`sha256` by
+  default), of `<url>\n<method>\n<time>`, followed by `\n<body>` when the request has a body.
+
+The endpoint recomputes the HMAC and should also refuse old times, so a captured request cannot be replayed.
+
+## Making authentication required
+
+As with every `AUTH` filter, whether clients must authenticate is set by `options.authOptional`, and
+authentication needs TLS unless `options.allowInsecureAuth` is `true`. See
+[static-auth](/filters/static-auth/#making-authentication-required).
+
+## Options
+
+<OptionsTable definition="HttpAuthConfig" />
+
+## Example
+
+<ConfigSnippet
+  lang="jsonc"
+  title="http-auth.jsonc"
+  code={jsonc1}
+/>

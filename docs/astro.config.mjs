@@ -1,5 +1,6 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
+import starlightLinksValidator from "starlight-links-validator";
 
 export default defineConfig({
   site: "https://smtp-relay.loopingz.com",
@@ -8,6 +9,26 @@ export default defineConfig({
       title: "smtp-relay",
       logo: { src: "./src/assets/smtp-relay-mark.svg" },
       favicon: "/favicon.svg",
+      plugins: [starlightLinksValidator()],
+      sidebar: [
+        { label: "Getting started", slug: "getting-started" },
+        {
+          label: "Concepts",
+          items: ["concepts/flows", "concepts/routing", "concepts/options", "concepts/variables", "concepts/loggers"]
+        },
+        {
+          label: "Filters",
+          items: ["filters/whitelist", "filters/static-auth", "filters/http-auth", "filters/http-filter", "filters/mail-auth"]
+        },
+        {
+          label: "Outputs",
+          items: ["outputs/file", "outputs/log", "outputs/nodemailer", "outputs/aws", "outputs/gcp"]
+        },
+        {
+          label: "Guides",
+          items: ["guides/dkim", "guides/replace-aws-smtp-relay"]
+        }
+      ],
       social: [
         {
           icon: "github",
