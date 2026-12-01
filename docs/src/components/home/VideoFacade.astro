@@ -31,6 +31,7 @@ const embedUrl = "https://www.youtube-nocookie.com/embed/SvAvkW9fNxY?autoplay=1"
 <script>
   // Progressive enhancement: the thumbnail links to YouTube; with JavaScript the player
   // (youtube-nocookie) is created on click only, so nothing is requested from YouTube before.
+  import { trackEvent } from "../../lib/analytics";
   const frame = document.getElementById("video");
   const button = frame?.querySelector<HTMLButtonElement>("button[data-video-play]");
   if (frame && button) {
@@ -46,6 +47,7 @@ const embedUrl = "https://www.youtube-nocookie.com/embed/SvAvkW9fNxY?autoplay=1"
       frame.replaceChildren(iframe);
       frame.classList.add("is-playing");
       iframe.focus();
+      trackEvent("video_play");
     });
   }
 </script>

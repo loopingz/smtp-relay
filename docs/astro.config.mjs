@@ -44,7 +44,11 @@ export default defineConfig({
             "try{localStorage.removeItem('starlight-theme')}catch(e){}document.documentElement.dataset.theme='dark';"
         }
       ],
-      components: { ThemeSelect: "./src/components/ThemeSelect.astro" },
+      components: {
+        ThemeSelect: "./src/components/ThemeSelect.astro",
+        Head: "./src/components/Head.astro",
+        SkipLink: "./src/components/SkipLink.astro"
+      },
       customCss: [
         "@fontsource/space-grotesk/500.css",
         "@fontsource/space-grotesk/700.css",

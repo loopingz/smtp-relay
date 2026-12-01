@@ -11,6 +11,8 @@ import VideoFacade from "../components/home/VideoFacade.astro";
 import Journey from "../components/home/Journey.astro";
 import RoutingDemo from "../components/home/RoutingDemo.astro";
 import Setups from "../components/home/Setups.astro";
+import Gtm from "../components/Gtm.astro";
+import GtmNoscript from "../components/GtmNoscript.astro";
 import Footer from "../components/home/Footer.astro";
 import mark from "../assets/smtp-relay-mark.svg?url";
 
@@ -34,8 +36,10 @@ const canonical = new URL("/", Astro.site);
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
+    <Gtm />
   </head>
   <body class="home">
+    <GtmNoscript />
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="sr-header">
       <div class="sr-header-inner">

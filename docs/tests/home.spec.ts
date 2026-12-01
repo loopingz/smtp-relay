@@ -180,3 +180,56 @@ test.describe("routing demo", () => {
     });
   });
 });
+
+test.describe("Google Tag Manager", () => {
+  const id = process.env.PUBLIC_GTM_ID;
+
+  if (id) {
+    test(`the loader for ${id} is in the home page and the docs pages`, async () => {
+      const { readFileSync } = await import("node:fs");
+      for (const file of ["index.html", "getting-started/index.html"]) {
+        const html = readFileSync(new URL(`../dist/${file}`, import.meta.url), "utf8");
+        expect(html, file).toContain(id);
+        expect(html, file).toContain("googletagmanager.com/gtm.js");
+        expect(html, file).toContain("googletagmanager.com/ns.html");
+      }
+    });
+
+    test("clicking play pushes video_play", async ({ page }) => {
+      await page.route(/googletagmanager\.com/, route => route.abort());
+      await page.route(/youtube-nocookie\.com/, route => route.abort());
+      await page.goto("/");
+      await page.locator("#video button[data-video-play]").click();
+      const layer = await page.evaluate(() => (window as unknown as { dataLayer: { event?: string }[] }).dataLayer);
+      expect(layer.some(e => e.event === "video_play")).toBe(true);
+    });
+
+    test("a routing selection pushes routing_demo with a count and no address", async ({ page }) => {
+      await page.route(/googletagmanager\.com/, route => route.abort());
+      await page.goto("/");
+      await page.locator('#routing-demo [data-recipient="billing@mydomain.com"]').click();
+      const layer = await page.evaluate(() => (window as unknown as { dataLayer: object[] }).dataLayer);
+      const events = layer.filter(e => (e as { event?: string }).event === "routing_demo");
+      expect(events).toEqual([{ event: "routing_demo", recipients: "2" }]);
+    });
+  } else {
+    test("no request to googletagmanager.com and no dataLayer errors", async ({ page }) => {
+      const requests: string[] = [];
+      const errors: string[] = [];
+      page.on("request", r => {
+        if (/googletagmanager\.com/.test(r.url())) requests.push(r.url());
+      });
+      page.on("pageerror", e => errors.push(e.message));
+      await page.route(/youtube-nocookie\.com/, route => route.abort());
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+      await page.locator("#video button[data-video-play]").click();
+      await page.locator('#routing-demo [data-recipient="billing@mydomain.com"]').click();
+      await page.goto("/getting-started/");
+      await page.waitForLoadState("networkidle");
+      expect(requests).toEqual([]);
+      expect(errors).toEqual([]);
+      expect(await page.evaluate(() => "dataLayer" in window)).toBe(false);
+    });
+  }
+});

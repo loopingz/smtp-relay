@@ -1,5 +1,6 @@
 // Routing demo: toggling recipients re-routes the email through the three flows. The page is complete without it
 // (the static markup shows support@ selected); the script enables the buttons and keeps the markup in step.
+import { trackEvent } from "../lib/analytics";
 import { DEMO_FLOWS, route } from "../lib/routing";
 
 const FLOW_BADGES = { accepted: "takes the email", idle: "not for this email" } as const;
@@ -16,8 +17,10 @@ function list(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-// Single hook for the analytics added later: called after a visitor changed the selection.
-function onSelectionChange(_recipients: string[]): void {}
+// Called after a visitor changed the selection. Only the count is sent: no addresses in analytics.
+function onSelectionChange(recipients: string[]): void {
+  trackEvent("routing_demo", { recipients: String(recipients.length) });
+}
 
 export function initRoutingDemo(root: HTMLElement): void {
   const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-recipient]"));
