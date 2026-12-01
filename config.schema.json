@@ -62,7 +62,7 @@
         },
         "s3client": {
           "$ref": "#/definitions/AWSClientOptions",
-          "description": "Options of the S3 client used by `storage`"
+          "description": "Options of the S3 client used by `storage`\n\nSee the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/Package/-aws-sdk-client-s3/Interface/S3ClientConfig/"
         },
         "sendMessageOptions": {
           "$ref": "#/definitions/SQSSendMessageOptions",
@@ -79,11 +79,11 @@
         },
         "sesClient": {
           "$ref": "#/definitions/AWSClientOptions",
-          "description": "Options of the SES client used by `ses`, e.g. the `region` of the SES identity"
+          "description": "Options of the SES client used by `ses`, e.g. the `region` of the SES identity\n\nSee the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/Package/-aws-sdk-client-ses/Interface/SESClientConfig/"
         },
         "sqsclient": {
           "$ref": "#/definitions/AWSClientOptions",
-          "description": "Options of the SQS client used by `pubsub`"
+          "description": "Options of the SQS client used by `pubsub`\n\nSee the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/Package/-aws-sdk-client-sqs/Interface/SQSClientConfig/"
         },
         "storage": {
           "$ref": "#/definitions/CloudStorageConfig",
@@ -995,7 +995,7 @@
     },
     "S3PutObjectOptions": {
       "additionalProperties": {},
-      "description": "Extra parameters of the S3 PutObject call\n\nAny PutObject parameter is accepted, the most common ones are listed. `Bucket`, `Key` and `Body` are always set by the processor",
+      "description": "Extra parameters of the S3 PutObject call\n\nAny PutObject parameter is accepted, the most common ones are listed. `Bucket`, `Key` and `Body` are always set by the processor\n\nSee the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/s3/command/PutObjectCommand/",
       "properties": {
         "ACL": {
           "description": "Canned ACL of the object, e.g. `private` or `bucket-owner-full-control`",
@@ -1033,7 +1033,7 @@
     },
     "SESSendRawEmailOptions": {
       "additionalProperties": {},
-      "description": "Extra parameters of the SES SendRawEmail call\n\nAny SendRawEmail parameter is accepted, the most common ones are listed. `RawMessage` and `Destinations` are always set by the processor (the received email and the recipients the flow accepted): they are ignored if defined here",
+      "description": "Extra parameters of the SES SendRawEmail call\n\nAny SendRawEmail parameter is accepted, the most common ones are listed. `RawMessage` and `Destinations` are always set by the processor (the received email and the recipients the flow accepted): they are ignored if defined here\n\nSee the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/ses/command/SendRawEmailCommand/",
       "properties": {
         "ConfigurationSetName": {
           "description": "Configuration set to use when sending the email",
@@ -1101,7 +1101,7 @@
     },
     "SQSSendMessageOptions": {
       "additionalProperties": {},
-      "description": "Extra parameters of the SQS SendMessage call\n\nAny SendMessage parameter is accepted, the most common ones are listed. `QueueUrl` and `MessageBody` are always set by the processor",
+      "description": "Extra parameters of the SQS SendMessage call\n\nAny SendMessage parameter is accepted, the most common ones are listed. `QueueUrl` and `MessageBody` are always set by the processor\n\nSee the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/sqs/command/SendMessageCommand/",
       "properties": {
         "DelaySeconds": {
           "description": "Delay in seconds before the message becomes available, from 0 to 900",

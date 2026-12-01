@@ -52,7 +52,7 @@ export interface AWSClientOptions {
  * Any PutObject parameter is accepted, the most common ones are listed.
  * `Bucket`, `Key` and `Body` are always set by the processor
  *
- * @see https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/s3/command/PutObjectCommand/
+ * See the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/s3/command/PutObjectCommand/
  */
 export interface S3PutObjectOptions {
   /**
@@ -92,7 +92,7 @@ export interface S3PutObjectOptions {
  * Any SendMessage parameter is accepted, the most common ones are listed.
  * `QueueUrl` and `MessageBody` are always set by the processor
  *
- * @see https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/sqs/command/SendMessageCommand/
+ * See the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/sqs/command/SendMessageCommand/
  */
 export interface SQSSendMessageOptions {
   /**
@@ -117,7 +117,7 @@ export interface SQSSendMessageOptions {
  * `RawMessage` and `Destinations` are always set by the processor (the received email and
  * the recipients the flow accepted): they are ignored if defined here
  *
- * @see https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/ses/command/SendRawEmailCommand/
+ * See the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/ses/command/SendRawEmailCommand/
  */
 export interface SESSendRawEmailOptions {
   /**
@@ -191,7 +191,7 @@ export interface AWSProcessorConfig extends CloudProcessorConfig {
   /**
    * Options of the S3 client used by `storage`
    *
-   * @see https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/Package/-aws-sdk-client-s3/Interface/S3ClientConfig/
+   * See the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/Package/-aws-sdk-client-s3/Interface/S3ClientConfig/
    */
   s3client?: AWSClientOptions;
   /**
@@ -201,7 +201,7 @@ export interface AWSProcessorConfig extends CloudProcessorConfig {
   /**
    * Options of the SQS client used by `pubsub`
    *
-   * @see https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/Package/-aws-sdk-client-sqs/Interface/SQSClientConfig/
+   * See the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/Package/-aws-sdk-client-sqs/Interface/SQSClientConfig/
    */
   sqsclient?: AWSClientOptions;
   /**
@@ -211,7 +211,7 @@ export interface AWSProcessorConfig extends CloudProcessorConfig {
   /**
    * Options of the SES client used by `ses`, e.g. the `region` of the SES identity
    *
-   * @see https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/Package/-aws-sdk-client-ses/Interface/SESClientConfig/
+   * See the AWS SDK documentation: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/Package/-aws-sdk-client-ses/Interface/SESClientConfig/
    */
   sesClient?: AWSClientOptions;
   /**
