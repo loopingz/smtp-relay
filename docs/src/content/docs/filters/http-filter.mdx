@@ -45,6 +45,11 @@ quota per user. The endpoint sees the sender, the recipients, the subject, the t
   decision to the endpoint, which finds the username in `data.server.username`.
 - Requests can be signed with an HMAC, as for [http-auth](/filters/http-auth/#signing-the-requests).
 
+:::caution
+The endpoint must be reachable. In the current version, a network error or a timeout of the request does not
+refuse the email: it stops the smtp-relay process. Run the endpoint next to the server and monitor it.
+:::
+
 ## Options
 
 <OptionsTable definition="HttpFilterConfig" />
@@ -104,8 +109,9 @@ connection was opened.
 ```
 
 - `email.from`, `email.to`, `email.cc` and `email.bcc` are address objects parsed from the headers. When the email
-  has no From or To header, `from` is the envelope sender and `to` the envelope recipients (in an output,
-  those its flow accepted).
+  has no From or To header, `from` is the envelope sender and `to` the envelope recipients. When an
+  `http-filter` ran, the field is set once for the whole email, so the outputs' CloudEvents list every envelope
+  recipient, not only those of their flow; otherwise an output's CloudEvent lists its flow's recipients.
 - `email.priority` is the `Priority` header, when present.
 - `subject`, `text`, `html`, the attachment file names and `server.clientHostname` are truncated: to 8192
   characters by default, to `pubsub.truncate` in the outputs.

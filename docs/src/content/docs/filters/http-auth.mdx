@@ -34,7 +34,9 @@ export const jsonc1 = `{
 
 The `http-auth` filter sends the username and password of the `AUTH` command to an HTTP endpoint. The
 authentication is accepted when the endpoint answers with a `2xx` status and, with `json_result`, when the JSON
-response holds the expected value. Otherwise it is refused with `535`.
+response holds the expected value. Otherwise the flow is dropped, and the client gets `535` only if no other
+flow is left: an `OR` flow or a flow without an `AUTH` filter lets the credentials through (see
+[server options](/concepts/options/#authentication)).
 
 ## When to use it
 

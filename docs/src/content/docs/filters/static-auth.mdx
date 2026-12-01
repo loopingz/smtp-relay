@@ -27,7 +27,8 @@ export const jsonc1 = `{
 }`;
 
 The `static-auth` filter checks the `AUTH` command against one username and password. It accepts the `PLAIN` and
-`LOGIN` methods and refuses `XOAUTH2`. Wrong credentials are refused with `535`.
+`LOGIN` methods and refuses `XOAUTH2`. Wrong credentials drop the flow; the client gets `535` only if no other
+flow is left (see [below](#making-authentication-required)).
 
 ## When to use it
 
@@ -49,7 +50,8 @@ The server does not start if the username or the password is missing.
 
 The password is written `<algorithm>:<value>`:
 
-- `plain:<password>`: the password itself. Avoid it outside tests.
+- `plain:<password>`: the password itself. Avoid it outside tests. Only the text up to the next `:` is kept, so a
+  plain password that contains `:` never matches: use a hash for such passwords.
 - `<hash>:<hex digest>`, for example `sha256:…`: the hex digest of the password with any hash algorithm of Node.js
   (`node -e "console.log(require('crypto').getHashes())"` lists them).
 - With a `salt`, the digest is the HMAC of the password keyed with the salt.
@@ -78,7 +80,11 @@ The filter only judges the `AUTH` command; whether clients must send it is a ser
 - Authentication needs an encrypted connection (`STARTTLS` or `options.secure`), unless
   `options.allowInsecureAuth` is `true`. See [TLS](/concepts/options/#tls).
 
-If no flow has an `AUTH` filter, any credentials are accepted.
+Credentials are refused, with `535`, only when no flow is left after the `AUTH` filters. An `AND` flow whose
+`AUTH` filter refuses them is dropped (its outputs do not run), but the session goes on through the other flows:
+an `OR` flow (a refusal does not drop it) or a flow without an `AUTH` filter lets any credentials through, the
+client gets `235` and can send through those flows. If no flow has an `AUTH` filter, any username and password
+are accepted. To require valid credentials, give every flow an `AUTH` filter with the default `AND` operator.
 
 ## Options
 

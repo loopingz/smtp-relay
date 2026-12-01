@@ -81,8 +81,11 @@ Authentication is handled by smtp-server and decided by the `AUTH` filters of th
 - `authMethods`: the accepted methods, `PLAIN` and `LOGIN` by default.
 - `disabledCommands`: for example `["AUTH"]` to turn authentication off.
 
-Credentials are refused only when an `AUTH` filter refuses them. If no flow has an `AUTH` filter, any username and
-password are accepted.
+Credentials are refused, with `535`, only when no flow is left after the `AUTH` filters. An `AND` flow whose
+`AUTH` filter refuses them is dropped (its outputs do not run), but the session goes on through the other flows:
+an `OR` flow (a refusal does not drop it) or a flow without an `AUTH` filter lets any credentials through, the
+client gets `235` and can send through those flows. If no flow has an `AUTH` filter, any username and password
+are accepted. To require valid credentials, give every flow an `AUTH` filter with the default `AND` operator.
 
 ## TLS
 

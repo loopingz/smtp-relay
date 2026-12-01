@@ -91,8 +91,8 @@ The order of the `RCPT TO` commands makes no difference.
 6. **Outputs only see their flow's recipients.** `aws` with `ses` and `nodemailer` deliver only to them. Outputs
    that store the email store it as received, and the recipient data they add lists only the flow's recipients:
    the `${to}` [variable](/concepts/variables/) and the `X-smtp-relay-RCPT_TO` headers of `raw` storage. The
-   CloudEvent `to` field is the To header of the email; it falls back to the flow's recipients only when the
-   email has no To header.
+   CloudEvent `to` field is the To header of the email; when the email has no To header it lists the envelope
+   recipients: the flow's, unless an `http-filter` ran in any flow, in which case every recipient of the email.
 7. **`MAIL FROM` starts over.** Each new transaction on the same connection evaluates its recipients again.
 
 ## Limitation: pending recipients
