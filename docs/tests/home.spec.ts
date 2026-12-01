@@ -63,7 +63,7 @@ test("the video loads only on click, from youtube-nocookie", async ({ page }) =>
   await page.waitForLoadState("networkidle");
   expect(youtube).toEqual([]);
   const video = page.locator("#video");
-  await expect(video.getByRole("link")).toHaveAttribute("href", "https://youtu.be/SvAvkW9fNxY");
+  await expect(video.locator("a.video-link")).toHaveAttribute("href", "https://youtu.be/SvAvkW9fNxY");
   await video.locator("button[data-video-play]").click();
   const iframe = video.locator("iframe");
   await expect(iframe).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\/SvAvkW9fNxY/);
@@ -154,6 +154,20 @@ test.describe("routing demo", () => {
     await expect(demo(page).locator("[data-routing-summary]")).toContainText("refused at RCPT TO");
     await expect(demo(page).locator('[data-flow][data-state="accepted"]')).toHaveCount(0);
     await expect(demo(page).locator('[data-output][data-state="accepted"]')).toHaveCount(0);
+    // The refused recipient has its own state, distinct from an accepted one.
+    const refused = demo(page).locator('[data-recipient="someone@elsewhere.org"]');
+    await expect(refused).toHaveAttribute("data-state", "refused");
+    await expect(refused.locator(".recipient-check")).toHaveCSS("background-color", "rgb(242, 181, 68)");
+    await pick(page, "support@mydomain.com");
+    await expect(demo(page).locator('[data-recipient="support@mydomain.com"]')).toHaveAttribute("data-state", "accepted");
+    await expect(refused).toHaveAttribute("data-state", "refused");
+  });
+
+  test("the envelope animation stops after a few passes", async ({ page }) => {
+    await page.goto("/");
+    const env = demo(page).locator('[data-flow="support"] .flow-env');
+    const count = await env.evaluate(e => getComputedStyle(e).animationIterationCount);
+    expect(count).toBe("3");
   });
 
   test("selecting nothing shows the hint", async ({ page }) => {
@@ -232,4 +246,58 @@ test.describe("Google Tag Manager", () => {
       expect(await page.evaluate(() => "dataLayer" in window)).toBe(false);
     });
   }
+});
+
+test.describe("video facade", () => {
+  test("the YouTube link leaves the tab order once the play button is there", async ({ page }) => {
+    await page.goto("/");
+    const link = page.locator("#video a.video-link");
+    await expect(link).toHaveAttribute("tabindex", "-1");
+    await expect(link).toHaveAttribute("aria-hidden", "true");
+  });
+});
+
+test.describe("dark theme under a light OS preference", () => {
+  test.use({ colorScheme: "light" });
+
+  const luminance = ([r, g, b]: number[]) => {
+    const [R, G, B] = [r, g, b].map(c => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+  };
+  const contrast = (a: number[], b: number[]) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const rgb = (css: string) => (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+
+  test("a docs page stays dark, code blocks included", async ({ page }) => {
+    await page.goto("/getting-started/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const bg = await page.locator(".expressive-code pre").first().evaluate(e => getComputedStyle(e).backgroundColor);
+    expect(luminance(rgb(bg))).toBeLessThan(0.1);
+    const body = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(luminance(rgb(body))).toBeLessThan(0.05);
+    await page.screenshot({ path: "../.superpowers/sdd/2026-11-30-docs-site-plan/final-light-getting-started.png" });
+  });
+
+  test("the Caution aside on the http-filter page is readable", async ({ page }) => {
+    await page.goto("/filters/http-filter/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const aside = page.locator(".starlight-aside--caution").first();
+    const { fg, bg } = await aside.evaluate(e => {
+      const p = e.querySelector(".starlight-aside__content") ?? e;
+      return { fg: getComputedStyle(p).color, bg: getComputedStyle(e).backgroundColor };
+    });
+    const page_bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const back = bg === "rgba(0, 0, 0, 0)" ? page_bg : bg;
+    expect(contrast(rgb(fg), rgb(back))).toBeGreaterThanOrEqual(4.5);
+    await page.screenshot({ path: "../.superpowers/sdd/2026-11-30-docs-site-plan/final-light-http-filter.png", fullPage: true });
+  });
+
+  test("the home page stays dark", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const body = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(luminance(rgb(body))).toBeLessThan(0.05);
+  });
 });

@@ -36,6 +36,10 @@ const embedUrl = "https://www.youtube-nocookie.com/embed/SvAvkW9fNxY?autoplay=1"
   const button = frame?.querySelector<HTMLButtonElement>("button[data-video-play]");
   if (frame && button) {
     button.hidden = false;
+    // The button replaces the link for keyboard and screen reader users.
+    const link = frame.querySelector<HTMLAnchorElement>("a.video-link");
+    link?.setAttribute("tabindex", "-1");
+    link?.setAttribute("aria-hidden", "true");
     frame.classList.add("is-enhanced");
     button.addEventListener("click", () => {
       const iframe = document.createElement("iframe");

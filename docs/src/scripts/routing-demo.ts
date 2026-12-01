@@ -12,11 +12,6 @@ function el(tag: string, text: string, className?: string): HTMLElement {
   return node;
 }
 
-function list(names: string[]): string {
-  if (names.length < 2) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
-
 // Called after a visitor changed the selection. Only the count is sent: no addresses in analytics.
 function onSelectionChange(recipients: string[]): void {
   trackEvent("routing_demo", { recipients: String(recipients.length) });
@@ -32,10 +27,12 @@ export function initRoutingDemo(root: HTMLElement): void {
   const render = () => {
     const recipients = selected();
     const result = route(recipients, DEMO_FLOWS);
+    // Alternate the animation name so the envelopes (a few passes, not endless) replay after each change.
+    root.dataset.run = root.dataset.run === "a" ? "b" : "a";
     const taken = new Set(result.flows.map(f => f.name));
     for (const button of buttons) {
-      const accepted = recipients.includes(button.dataset.recipient!) && !result.refused.includes(button.dataset.recipient!);
-      button.dataset.state = accepted ? "accepted" : "idle";
+      const address = button.dataset.recipient!;
+      button.dataset.state = !recipients.includes(address) ? "idle" : result.refused.includes(address) ? "refused" : "accepted";
     }
     for (const row of root.querySelectorAll<HTMLElement>("[data-flow]")) {
       const state = taken.has(row.dataset.flow!) ? "accepted" : "idle";
