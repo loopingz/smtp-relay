@@ -42,7 +42,7 @@
       "outputs": [
         {
           "type": "aws",
-          "ses": {},
+          "ses": true,
           // Region of the SES identity in the owning account.
           // Not required if it is the same region as the smtp-relay
           "sesClient": {

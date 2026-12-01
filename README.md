@@ -63,7 +63,7 @@ To send through an SES identity owned by another AWS account, see [configs/aws-s
         // Send it to SES
         {
           "type": "aws",
-          "ses": {}
+          "ses": true
         }
       ]
     }
@@ -80,7 +80,8 @@ To send through an SES identity owned by another AWS account, see [configs/aws-s
       {
         "level": "INFO",
         "type": "FILE",
-        "filepath": "./smtp.log"
+        "filepath": "./smtp.log",
+        "sizeLimit": 50000000
       }
     ]
   }
@@ -90,6 +91,7 @@ To send through an SES identity owned by another AWS account, see [configs/aws-s
 ### SMTP 2 GCP Storage
 ```jsonc
 {
+  "$schema": "https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json",
   "flows": {
     "localhost": {
       "filters": [
@@ -103,9 +105,14 @@ To send through an SES identity owned by another AWS account, see [configs/aws-s
         // Store it in the bucket
         {
           "type": "gcp",
-          // Send a message to the queue containing the bucket url if exist and the metadata of the email
-          "path": "gs://myemail/",
-          "pubsub": ""
+          "storage": {
+            "bucket": "myemail",
+            "path": "${iso8601}_${id}.eml"
+          },
+          // Send a message to the topic containing the bucket url if exist and the metadata of the email
+          "pubsub": {
+            "topic": "myemail"
+          }
         }
       ]
     }
@@ -124,7 +131,7 @@ You can just leverage the Docker image:
 ```bash
 docker run -p 10025:10025 -v `pwd`/emails:/smtp-relay/received_emails loopingz/smtp-relay:latest ./configs/fake-smtp-docker.jsonc
 # With auth
-docker run -e SMTP_USERNAME=test -e SMTP_PASSWORD=plain:test -p 10025:10025 -v `pwd`/emails:/smtp-relay/received-emails loopingz/smtp-relay:latest configs/fake-smtp-with-auth.jsonc
+docker run -e SMTP_USERNAME=test -e SMTP_PASSWORD=plain:test -p 10025:10025 -v `pwd`/emails:/smtp-relay/received_emails loopingz/smtp-relay:latest configs/fake-smtp-with-auth.jsonc
 ```
 </details>
 
@@ -190,11 +197,12 @@ Example Configuration:
 
 These components receive the email sent after it was accepted by the filters.
 
-There are 4 types:
-- `aws`
-- `gcp`
-- `file`
-- `mailer`
+There are 5 types:
+- `file`: store the email in a local folder.
+- `log`: log the email to the console.
+- `nodemailer`: send the email through a nodemailer transport (SMTP), optionally DKIM signed.
+- `aws`: send the email through SES, store it in S3 and/or notify an SQS queue.
+- `gcp`: store the email in Google Cloud Storage and/or publish to a Pub/Sub topic.
 </details>
 
 <details>
@@ -211,15 +219,18 @@ The Core manages the coordination of different components and is in charge of ca
 
 ### Common variables available for replacements
 
-- `_iso8601_`: date and time in `YYYYmmddHHiiss` format
-- `_timestamp_`: UNIX timestamp
-- `_id_`: Session id
+Paths such as `cachePath`, the `file` processor `filename` and the cloud `storage.path` accept the following variables, written as `${name}`:
+
+- `${iso8601}`: ISO 8601 date and time without separators, e.g. `20240131T235959123Z`
+- `${timestamp}`: UNIX timestamp in milliseconds
+- `${id}`: Session id
 
 The following variables are not always available but should be within processors:
-- `_from_`: Email of the sender
-- `_messageId_`: Message ID
-- `_subject_`: Subject of the email
-- `_to_`: List of recipients, comma-separated
+- `${from}`: Email of the sender
+- `${messageId}`: Message ID
+- `${subject}`: Subject of the email
+- `${to}`: List of recipients, comma-separated
+- `${attachment}`: Attachment filename, only for cloud `storage` with `"type": "attachments"`
 </details>
 
 ## Logs
@@ -278,11 +289,12 @@ Example Configuration:
 
 These components receive the email sent after it was accepted by the filters.
 
-There are 4 types:
-- `aws`
-- `gcp`
-- `file`
-- `mailer`
+There are 5 types:
+- `file`: store the email in a local folder.
+- `log`: log the email to the console.
+- `nodemailer`: send the email through a nodemailer transport (SMTP), optionally DKIM signed.
+- `aws`: send the email through SES, store it in S3 and/or notify an SQS queue.
+- `gcp`: store the email in Google Cloud Storage and/or publish to a Pub/Sub topic.
 
 ### Flows
 
@@ -294,15 +306,18 @@ The Core manages the coordination of different components and is in charge of ca
 
 ### Common variables available for replacements
 
-- `_iso8601_`: date and time in `YYYYmmddHHiiss` format
-- `_timestamp_`: UNIX timestamp
-- `_id_`: Session id
+Paths such as `cachePath`, the `file` processor `filename` and the cloud `storage.path` accept the following variables, written as `${name}`:
+
+- `${iso8601}`: ISO 8601 date and time without separators, e.g. `20240131T235959123Z`
+- `${timestamp}`: UNIX timestamp in milliseconds
+- `${id}`: Session id
 
 The following variables are not always available but should be within processors:
-- `_from_`: Email of the sender
-- `_messageId_`: Message ID
-- `_subject_`: Subject of the email
-- `_to_`: List of recipients, comma-separated
+- `${from}`: Email of the sender
+- `${messageId}`: Message ID
+- `${subject}`: Subject of the email
+- `${to}`: List of recipients, comma-separated
+- `${attachment}`: Attachment filename, only for cloud `storage` with `"type": "attachments"`
 
 ## Logs
 
@@ -537,11 +552,12 @@ For manual testing, you will need to pass the username and password to the SMTP 
 
 1.  Port forward your container to your localhost:
     ```bash
-    docker run -p 10025:10025 loopingz/smtp-relay:latest
+    docker run -e SMTP_USERNAME=username -e SMTP_PASSWORD=plain:password -p 10025:10025 loopingz/smtp-relay:latest configs/fake-smtp-with-auth.jsonc
     ```
-2.  Connect to `smtp-relay`:
+    The image does not contain a default `./smtp-relay.json`, so always pass a configuration file: either one shipped in `configs/` or your own mounted in the container.
+2.  Connect to `smtp-relay` (upgrading the connection with `STARTTLS`):
     ```bash
-    openssl s_client -connect localhost:10025
+    openssl s_client -starttls smtp -connect localhost:10025
     ```
     Example SMTP conversation:
     ```text
@@ -588,7 +604,7 @@ base64 <<< "password"
       "outputs": [
         {
           "type": "aws",
-          "ses": {}
+          "ses": true
         }
       ]
     }
@@ -623,17 +639,26 @@ This utility command helps you generate a new DKIM (DomainKeys Identified Mail) 
 <details>
 <summary><h3>Usage</h3></summary>
 
-You can run the command using `npx` (even without installing the package globally):
+Run the command with the Docker image:
 ```bash
-npx smtp-relay dkim-generate <your-domain.com> <selector>
+docker run --rm loopingz/smtp-relay:latest dkim-generate <your-domain.com> <selector>
 ```
+
+Or from a clone of this repository:
+```bash
+npm ci && npm run build
+node lib/index.js dkim-generate <your-domain.com> <selector>
+```
+
+> [!NOTE]
+> The `smtp-relay` package on npm is outdated and does not include this command, so `npx smtp-relay` does not work for it.
 
 -   `<your-domain.com>`: Replace this with the domain for which you are generating the DKIM key (e.g., `example.com`).
 -   `<selector>`: Replace this with a DKIM selector. This is a name you choose, often `default` or a date (e.g., `jan2024`). It must be alphanumeric.
 
 For example:
 ```bash
-npx smtp-relay dkim-generate example.com default
+docker run --rm loopingz/smtp-relay:latest dkim-generate example.com default
 ```
 </details>
 
@@ -651,28 +676,9 @@ After running the command, you will see output similar to the following:
     -   The long string starting with `p=` is your public key. Ensure you copy the entire value for your DNS record.
 
 2.  **Configuration Snippets for `smtp-relay`:**
-    The command will also provide JSON snippets that you can adapt for your `smtp-relay` configuration, specifically for use with the `nodemailer` processor. This allows `smtp-relay` to sign outgoing emails using the generated private key.
+    The command will also print the private key in JSON snippets that you can adapt for your `smtp-relay` configuration, specifically for use with the `nodemailer` processor. This allows `smtp-relay` to sign outgoing emails using the generated private key.
 
-    **Option 1: Single DKIM key configuration**
-    If you are configuring a single DKIM key directly in your `nodemailer` processor options:
-    ```json
-    {
-      "outputs": [
-        {
-          "type": "nodemailer",
-          "dkim": {
-            "domainName": "<your-domain.com>",
-            "keySelector": "<selector>",
-            "privateKey": "-----BEGIN PRIVATE KEY-----\n...your...private...key...data...\n-----END PRIVATE KEY-----\n"
-          }
-          // ... other nodemailer options
-        }
-      ]
-    }
-    ```
-
-    **Option 2: Multiple DKIM keys using the `dkims` object**
-    If you prefer to manage multiple DKIM keys, potentially for different domains:
+    DKIM keys are configured per sender domain with the `dkims` attribute of the `nodemailer` output (a `dkim` attribute is not supported). Add one entry per domain:
     ```json
     {
       "outputs": [
