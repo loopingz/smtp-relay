@@ -1,0 +1,149 @@
+---
+// "The life of an email": a static diagram and one paragraph per step. Every part is visible
+// without JavaScript; the scroll animation (Task 6) only adds motion on top of this final state.
+const lanes = [
+  { name: "support", x: 80, state: "accepted" },
+  { name: "billing", x: 200, state: "refused" },
+  { name: "archive", x: 320, state: "accepted" }
+] as const;
+const outputs = [
+  ["Folder", "file"],
+  ["Amazon", "SES"],
+  ["S3", "SQS"],
+  ["GCS", "Pub/Sub"]
+];
+const chips = ["connect", "MAIL FROM", "RCPT TO", "DATA"];
+---
+
+<section class="home-section journey-section" aria-labelledby="journey-title">
+  <div class="home-container">
+    <div class="section-head">
+      <p class="eyebrow">How it works</p>
+      <h2 id="journey-title">The life of an email</h2>
+      <p>From the SMTP conversation to the places the email ends up, in four steps.</p>
+    </div>
+    <div id="journey" class="journey">
+      <figure class="journey-figure">
+        <svg viewBox="0 0 400 530" role="img" aria-labelledby="journey-svg-title" class="journey-svg">
+          <title id="journey-svg-title">
+            An email goes through the SMTP session, is seen by three flows, passes the filters of two of them and fans
+            out to a folder, Amazon SES, S3 and SQS, Cloud Storage and Pub/Sub
+          </title>
+          <g class="j-client">
+            <rect x="130" y="4" width="140" height="36" rx="18" class="j-node"></rect>
+            <text x="200" y="27" class="j-label" text-anchor="middle">Your app</text>
+            <line x1="200" y1="40" x2="200" y2="84" class="j-route"></line>
+          </g>
+          <g class="j-envelope" data-journey-envelope transform="translate(184 100)">
+            <rect width="32" height="22" rx="4" class="j-envelope-body"></rect>
+            <path d="M2 3 L16 13 L30 3" class="j-envelope-flap"></path>
+          </g>
+
+          <g data-journey-part="session">
+            <rect x="20" y="84" width="360" height="100" rx="14" class="j-box"></rect>
+            <text x="38" y="112" class="j-title">SMTP session</text>
+            {
+              chips.map((chip, i) => (
+                <g transform={`translate(${38 + i * 84} 128)`}>
+                  <rect width="72" height="36" rx="8" class="j-chip"></rect>
+                  <text x="36" y="23" class="j-mono" text-anchor="middle">{chip}</text>
+                </g>
+              ))
+            }
+          </g>
+
+          <g data-journey-part="flows">
+            {lanes.map(lane => <path d={`M200 184 C 200 214, ${lane.x} 214, ${lane.x} 244`} class="j-route"></path>)}
+            {
+              lanes.map(lane => (
+                <g transform={`translate(${lane.x - 52} 244)`}>
+                  <rect width="104" height="40" rx="10" class="j-node"></rect>
+                  <text x="52" y="25" class="j-label" text-anchor="middle">{lane.name}</text>
+                </g>
+              ))
+            }
+          </g>
+
+          <g data-journey-part="filters">
+            {lanes.map(lane => <line x1={lane.x} y1="284" x2={lane.x} y2="330" class="j-route"></line>)}
+            <rect x="20" y="338" width="360" height="8" rx="4" class="j-gate"></rect>
+            {
+              lanes.map(lane => (
+                <g transform={`translate(${lane.x} 342)`} class={`j-verdict j-${lane.state}`}>
+                  <circle r="15"></circle>
+                  {lane.state === "accepted" ? <path d="M-6 0 L-2 5 L7 -5"></path> : <path d="M-5 -5 L5 5 M5 -5 L-5 5"></path>}
+                  <text y="34" text-anchor="middle">{lane.state}</text>
+                </g>
+              ))
+            }
+          </g>
+
+          <g data-journey-part="outputs">
+            {
+              lanes
+                .filter(lane => lane.state === "accepted")
+                .map(lane => <line x1={lane.x} y1="392" x2={lane.x} y2="422" class="j-route j-route-hot"></line>)
+            }
+            <line x1="62" y1="422" x2="338" y2="422" class="j-route j-route-hot"></line>
+            {
+              outputs.map(([top, bottom], i) => (
+                <g transform={`translate(${20 + i * 92} 446)`}>
+                  <line x1="42" y1="-24" x2="42" y2="0" class="j-route j-route-hot"></line>
+                  <rect width="84" height="56" rx="10" class="j-output"></rect>
+                  <text x="42" y="24" class="j-label j-small" text-anchor="middle">{top}</text>
+                  <text x="42" y="42" class="j-label j-small" text-anchor="middle">{bottom}</text>
+                </g>
+              ))
+            }
+          </g>
+        </svg>
+      </figure>
+
+      <ol class="journey-steps">
+        <li class="journey-step" data-step="session">
+          <span class="step-index" aria-hidden="true">1</span>
+          <h3>The SMTP session</h3>
+          <p>
+            Your app connects and talks SMTP: <code>MAIL FROM</code> names the sender, one <code>RCPT TO</code> per
+            recipient, then <code>DATA</code> sends the message. smtp-relay answers each command as it comes.
+          </p>
+          <pre class="transcript"><code><span class="c">MAIL FROM:&lt;app@mydomain.com&gt;</span>     250
+<span class="c">RCPT TO:&lt;support@mydomain.com&gt;</span>   250
+<span class="c">DATA</span>                           354</code></pre>
+        </li>
+        <li class="journey-step" data-step="flows">
+          <span class="step-index" aria-hidden="true">2</span>
+          <h3>Every flow sees every email</h3>
+          <p>
+            A configuration declares flows. They are not tried one after the other: every flow sees every connection
+            and every email, and any number of them can take the same email.
+          </p>
+        </li>
+        <li class="journey-step" data-step="filters">
+          <span class="step-index" aria-hidden="true">3</span>
+          <h3>The filter gate</h3>
+          <p>
+            Each flow's filters (IP or recipient whitelist, SMTP login, HTTP check, SPF/DKIM/DMARC) decide whether it
+            takes the email: <strong class="is-accepted">accepted</strong> or <strong class="is-refused">refused</strong>.
+            Recipients are judged one by one, and one that no flow accepts is refused at <code>RCPT TO</code>.
+          </p>
+        </li>
+        <li class="journey-step" data-step="outputs">
+          <span class="step-index" aria-hidden="true">4</span>
+          <h3>Fan out to the outputs</h3>
+          <p>
+            Each flow that took the email runs its outputs: write it to a folder, log it, send it with Amazon SES or
+            another SMTP server, store it in S3 or Cloud Storage, publish an event on SQS or Pub/Sub.
+          </p>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { initJourney } from "../../scripts/journey";
+
+  const root = document.getElementById("journey");
+  if (root) initJourney(root);
+</script>

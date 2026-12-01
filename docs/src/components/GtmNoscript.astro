@@ -1,0 +1,13 @@
+---
+import { gtmId } from "../lib/gtm";
+// GTM fallback for visitors without JavaScript; goes right after <body>. Nothing when PUBLIC_GTM_ID is unset.
+const id = gtmId(import.meta.env.PUBLIC_GTM_ID);
+---
+
+{
+  id && (
+    <noscript>
+      <iframe src={`https://www.googletagmanager.com/ns.html?id=${id}`} height="0" width="0" style="display:none;visibility:hidden" title="Google Tag Manager" />
+    </noscript>
+  )
+}

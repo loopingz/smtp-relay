@@ -1,0 +1,134 @@
+---
+title: static-auth
+description: Require SMTP authentication with one username and password, given in the configuration or the environment.
+---
+
+import ConfigFile from "../../../components/ConfigFile.astro";
+import ConfigSnippet from "../../../components/ConfigSnippet.astro";
+import OptionsTable from "../../../components/OptionsTable.astro";
+
+export const jsonc1 = `{
+  "$schema": "https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json",
+  "flows": {
+    "relay": {
+      // Credentials from SMTP_USERNAME and SMTP_PASSWORD
+      "filters": [{ "type": "static-auth" }],
+      "outputs": [{ "type": "aws", "ses": true }]
+    }
+  },
+  "port": 465,
+  "bind": "0.0.0.0",
+  "options": {
+    "secure": true,
+    "key": "file:///etc/smtp-relay/tls.key",
+    "cert": "file:///etc/smtp-relay/tls.crt",
+    "authMethods": ["PLAIN", "LOGIN"]
+  }
+}`;
+
+The `static-auth` filter checks the `AUTH` command against one username and password. It accepts the `PLAIN` and
+`LOGIN` methods and refuses `XOAUTH2`. Wrong credentials drop the flow; the client gets `535` only if no other
+flow is left (see [below](#making-authentication-required)).
+
+## When to use it
+
+A relay used by a few applications that share one account, for example in a cluster where the applications are
+given the credentials as secrets. For many users, or users kept in another system, use
+[http-auth](/filters/http-auth/).
+
+## Credentials
+
+The username and password come from the filter options or, when they are not set, from the environment:
+
+| Option | Environment variable |
+| --- | --- |
+| `username` | `SMTP_USERNAME` |
+| `password` | `SMTP_PASSWORD` |
+| `salt` | `SMTP_PASSWORD_SALT` |
+
+The server does not start if the username or the password is missing.
+
+The password is written `<algorithm>:<value>`:
+
+- `plain:<password>`: the password itself. Avoid it outside tests. Only the text up to the next `:` is kept, so a
+  plain password that contains `:` never matches: use a hash for such passwords.
+- `<hash>:<hex digest>`, for example `sha256:…`: the hex digest of the password with any hash algorithm of Node.js
+  (`node -e "console.log(require('crypto').getHashes())"` lists them).
+- With a `salt`, the digest is the HMAC of the password keyed with the salt.
+
+Compute a digest:
+
+```bash
+HASH=sha256 PASSWORD='my password' node -e 'const c=require("crypto");console.log(`${process.env.HASH}:${c.createHash(process.env.HASH).update(process.env.PASSWORD).digest("hex")}`)'
+```
+
+With a salt:
+
+```bash
+HASH=sha256 SALT='my salt' PASSWORD='my password' node -e 'const c=require("crypto");console.log(`${process.env.HASH}:${c.createHmac(process.env.HASH,process.env.SALT).update(process.env.PASSWORD).digest("hex")}`)'
+```
+
+## Making authentication required
+
+The filter only judges the `AUTH` command; whether clients must send it is a server option.
+
+- Leave `options.authOptional` unset: clients must authenticate before `MAIL FROM`, otherwise they get
+  `530 Error: authentication Required`.
+- With `authOptional: true`, a client that does not authenticate is not judged by `static-auth`. Alone in its flow,
+  the filter never accepts such a client, whose email is then refused after `DATA`; combined with a filter that
+  accepts it, for example a `whitelist` on `ips`, the client is accepted without credentials.
+- Authentication needs an encrypted connection (`STARTTLS` or `options.secure`), unless
+  `options.allowInsecureAuth` is `true`. See [TLS](/concepts/options/#tls).
+
+Credentials are refused, with `535`, only when no flow is left after the `AUTH` filters. An `AND` flow whose
+`AUTH` filter refuses them is dropped (its outputs do not run), but the session goes on through the other flows:
+an `OR` flow (a refusal does not drop it) or a flow without an `AUTH` filter lets any credentials through, the
+client gets `235` and can send through those flows. If no flow has an `AUTH` filter, any username and password
+are accepted. To require valid credentials, give every flow an `AUTH` filter with the default `AND` operator.
+
+## Options
+
+<OptionsTable definition="StaticAuthConfiguration" />
+
+## Example
+
+A debug inbox that requires the credentials of `SMTP_USERNAME` and `SMTP_PASSWORD`:
+
+<ConfigFile name="fake-smtp-with-auth.jsonc" />
+
+```bash
+docker run -e SMTP_USERNAME=test -e SMTP_PASSWORD=plain:test -p 10025:10025 \
+  -v "$(pwd)/emails:/smtp-relay/received_emails" \
+  loopingz/smtp-relay:latest configs/fake-smtp-with-auth.jsonc
+```
+
+A relay to Amazon SES for authenticated clients, with TLS from the start of the connection:
+
+<ConfigSnippet
+  lang="jsonc"
+  title="ses-with-auth.jsonc"
+  code={jsonc1}
+/>
+
+## Testing by hand
+
+Start the debug inbox above, then open a session with OpenSSL, which upgrades the connection with `STARTTLS`:
+
+```bash
+openssl s_client -starttls smtp -connect localhost:10025
+```
+
+Send `EHLO`, then `AUTH LOGIN`, and answer the two prompts with the username and the password encoded in Base64:
+
+```text
+EHLO client.example.com
+AUTH LOGIN
+334 VXNlcm5hbWU6
+dGVzdA==
+334 UGFzc3dvcmQ6
+dGVzdA==
+235 Authentication successful
+```
+
+`printf '%s' 'test' | base64` gives `dGVzdA==`. Use `printf` rather than `echo` or `<<<`, which add a newline that
+becomes part of the encoded value.

@@ -1,0 +1,99 @@
+---
+import { validateSnippet } from "../../lib/configs";
+import { DEMO_CONFIG as config } from "../../lib/routing-demo-config";
+import { DEMO_FLOWS } from "../../lib/routing";
+
+// Static final state: an email to support@mydomain.com. The script makes the recipients interactive.
+validateSnippet(config, "yaml", "home page routing demo");
+
+const recipients = [
+  { address: "support@mydomain.com", selected: true },
+  { address: "billing@mydomain.com", selected: false },
+  { address: "alice@mydomain.com", selected: false },
+  { address: "someone@elsewhere.org", selected: false }
+];
+// The displayed rule comes from DEMO_FLOWS, the data the script routes with; a unit test ties it to the YAML.
+const ruleOf = (name: string) => DEMO_FLOWS.find(f => f.name === name)!.to.join(", ");
+const flows = [
+  { name: "support", rule: ruleOf("support"), output: "sqs-support", outputLabel: "SQS queue support", state: "accepted" },
+  { name: "billing", rule: ruleOf("billing"), output: "sqs-billing", outputLabel: "SQS queue billing", state: "idle" },
+  { name: "archive", rule: ruleOf("archive"), output: "s3-archive", outputLabel: "S3 bucket archive", state: "accepted" }
+];
+---
+
+<section class="home-section routing-section" aria-labelledby="routing-title">
+  <div class="home-container">
+    <div class="section-head">
+      <p class="eyebrow">Routing</p>
+      <h2 id="routing-title">Pick the recipients, see where the email goes</h2>
+      <p>
+        Three flows: one for support, one for billing, one that archives everything sent to the domain. A flow takes
+        the email if it accepted at least one of its recipients, whatever their order.
+      </p>
+    </div>
+    <div id="routing-demo" class="routing">
+      <div class="routing-panel">
+        <h3 class="panel-title">RCPT TO</h3>
+        <ul class="recipients" role="list">
+          {
+            recipients.map(r => (
+              <li>
+                <button
+                  type="button"
+                  class="recipient"
+                  data-recipient={r.address}
+                  data-state={r.selected ? "accepted" : "idle"}
+                  aria-pressed={r.selected ? "true" : "false"}
+                  disabled
+                >
+                  <span class="recipient-check" aria-hidden="true"></span>
+                  <span class="recipient-address">{r.address}</span>
+                </button>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="routing-summary" data-routing-summary aria-live="polite">
+          <code>support@mydomain.com</code>: <strong class="is-accepted">250</strong>, taken by <strong>support</strong> and <strong>archive</strong>.
+        </p>
+      </div>
+
+      <div class="routing-panel routing-flows">
+        <h3 class="panel-title">Flows and outputs</h3>
+        <ul role="list">
+          {
+            flows.map(flow => (
+              <li class="flow-row" data-flow={flow.name} data-state={flow.state}>
+                <div class="flow-head">
+                  <span class="flow-name">{flow.name}</span>
+                  <span class="flow-badge">{flow.state === "accepted" ? "takes the email" : "not for this email"}</span>
+                </div>
+                <code class="flow-rule">to: {flow.rule}</code>
+                <div class="flow-output" data-output={flow.output} data-state={flow.state}>
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path d="M4 12h13M13 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                  </svg>
+                  <span>{flow.outputLabel}</span>
+                  <span class="flow-env" aria-hidden="true"></span>
+                </div>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="routing-panel routing-config">
+        <h3 class="panel-title">routing.yaml</h3>
+        <pre tabindex="0" aria-label="routing.yaml, scrollable"><code>{config}</code></pre>
+        <p class="panel-link"><a href="/concepts/routing/">How routing works</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { initRoutingDemo } from "../../scripts/routing-demo";
+
+  const root = document.getElementById("routing-demo");
+  if (root) initRoutingDemo(root);
+</script>

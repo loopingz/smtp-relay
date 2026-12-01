@@ -1,0 +1,87 @@
+---
+import { loadConfigFile } from "../../lib/configs";
+
+type Setup = {
+  title: string;
+  text: string;
+  config: string;
+  page: string;
+  pageLabel: string;
+  highlight: "filters" | "outputs";
+  icon: string;
+};
+
+const setups: Setup[] = [
+  {
+    title: "Local debug inbox",
+    text: "Catch every email your app sends in development and write each one as a file in a folder.",
+    config: "fake-smtp-docker.jsonc",
+    page: "/outputs/file/",
+    pageLabel: "file output",
+    highlight: "outputs",
+    icon: "M4 6h6l2 2h8v10H4z"
+  },
+  {
+    title: "Relay to Amazon SES",
+    text: "Keep your apps on SMTP and send through the Amazon SES API, like the former aws-smtp-relay.",
+    config: "aws-smtp-relay.jsonc",
+    page: "/outputs/aws/",
+    pageLabel: "aws output",
+    highlight: "outputs",
+    icon: "M4 12h12M12 7l5 5-5 5M19 5v14"
+  },
+  {
+    title: "Inbound to cloud storage and events",
+    text: "Receive the mail of your domain, store it in a Cloud Storage bucket and publish its metadata on Pub/Sub.",
+    config: "mail2gcp.jsonc",
+    page: "/outputs/gcp/",
+    pageLabel: "gcp output",
+    highlight: "outputs",
+    icon: "M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"
+  },
+  {
+    title: "SMTP login from the environment",
+    text: "Require SMTP AUTH, with the username and password read from SMTP_USERNAME and SMTP_PASSWORD.",
+    config: "fake-smtp-with-auth.jsonc",
+    page: "/filters/static-auth/",
+    pageLabel: "static-auth filter",
+    highlight: "filters",
+    icon: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z"
+  }
+];
+
+const cards = setups.map(setup => {
+  const { config } = loadConfigFile(setup.config) as { config: { flows: Record<string, Record<string, unknown[]>> } };
+  const flow = Object.values(config.flows)[0];
+  const excerpt = JSON.stringify({ [setup.highlight]: flow[setup.highlight] }, null, 2);
+  return { ...setup, excerpt, url: `https://github.com/loopingz/smtp-relay/blob/main/configs/${setup.config}` };
+});
+---
+
+<section class="home-section setups-section" aria-labelledby="setups-title">
+  <div class="home-container">
+    <div class="section-head">
+      <p class="eyebrow">Typical setups</p>
+      <h2 id="setups-title">Start from a working configuration</h2>
+      <p>Each one is a file of the repository's <code>configs/</code> folder, also shipped in the Docker image.</p>
+    </div>
+    <ul class="setups" role="list">
+      {
+        cards.map(card => (
+          <li class="setup-card">
+            <svg class="setup-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+              <path d={card.icon} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <h3>{card.title}</h3>
+            <p>{card.text}</p>
+            <pre class="setup-excerpt"><code>{card.excerpt}</code></pre>
+            <div class="setup-links">
+              <a href={card.url}>configs/{card.config}</a>
+              <a href={card.page}>Read: {card.pageLabel}</a>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>

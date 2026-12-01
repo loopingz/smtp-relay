@@ -1,0 +1,145 @@
+---
+title: Server options
+description: Port, bind address, authentication, TLS, temporary files, headers and metrics.
+---
+
+import ConfigSnippet from "../../../components/ConfigSnippet.astro";
+import OptionsTable from "../../../components/OptionsTable.astro";
+
+export const jsonc1 = `{
+  "$schema": "https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json",
+  "flows": {
+    "relay": {
+      "filters": [{ "type": "static-auth" }],
+      "outputs": [{ "type": "aws", "ses": true }]
+    }
+  },
+  "port": 465,
+  "bind": "0.0.0.0",
+  "options": {
+    "secure": true,
+    "key": "file:///etc/smtp-relay/tls.key",
+    "cert": "file:///etc/smtp-relay/tls.crt",
+    "minVersion": "TLSv1.2"
+  }
+}`;
+
+export const jsonc2 = `{
+  "$schema": "https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json",
+  "flows": {
+    "local": {
+      "filters": [{ "type": "whitelist", "ips": ["127.0.0.1"] }],
+      "outputs": [{ "type": "file", "path": "./received_emails/" }]
+    }
+  },
+  "mailHeaders": {
+    "X-Relayed-By": "smtp-relay",
+    "?Reply-To": "noreply@example.com",
+    "-X-Originating-IP": ""
+  },
+  "options": { "authOptional": true }
+}`;
+
+export const yaml1 = `$schema: https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json
+flows:
+  local:
+    filters:
+      - type: whitelist
+        ips: ["127.0.0.1"]
+    outputs:
+      - type: log
+prometheus:
+  portNumber: 9090
+  nodeMetrics: true
+  defaultLabels:
+    service: smtp-relay
+options:
+  authOptional: true
+`;
+
+Besides `flows`, the top level of the configuration sets where the server listens, how it stores emails while
+they are processed, and its metrics. The `options` object configures the SMTP server itself: it is passed to the
+[smtp-server](https://nodemailer.com/extras/smtp-server/) library, which smtp-relay is built on, together with
+its TLS options.
+
+## Listening: `port` and `bind`
+
+The server listens on port `10025` of `localhost` by default, so only programs on the same machine can reach it.
+Set `bind` to `0.0.0.0` (IPv4) or `::` (IPv6 and IPv4) to listen on every interface, which is required in a
+container. The [sample configurations](https://github.com/loopingz/smtp-relay/tree/main/configs) meant for
+Docker do it.
+
+## Authentication
+
+Authentication is handled by smtp-server and decided by the `AUTH` filters of the flows
+([static-auth](/filters/static-auth/), [http-auth](/filters/http-auth/)).
+
+- `authOptional`: when `true`, clients may send without authenticating. When not set, a client must authenticate
+  before `MAIL FROM` (`530 Error: authentication Required` otherwise).
+- `allowInsecureAuth`: allow `AUTH` on a connection that is not encrypted. Without it, the client must use TLS
+  (`secure` or `STARTTLS`) before authenticating.
+- `authMethods`: the accepted methods, `PLAIN` and `LOGIN` by default.
+- `disabledCommands`: for example `["AUTH"]` to turn authentication off.
+
+Credentials are refused, with `535`, only when no flow is left after the `AUTH` filters. An `AND` flow whose
+`AUTH` filter refuses them is dropped (its outputs do not run), but the session goes on through the other flows:
+an `OR` flow (a refusal does not drop it) or a flow without an `AUTH` filter lets any credentials through, the
+client gets `235` and can send through those flows. If no flow has an `AUTH` filter, any username and password
+are accepted. To require valid credentials, give every flow an `AUTH` filter with the default `AND` operator.
+
+## TLS
+
+With `secure: true` the server expects TLS from the start of the connection; otherwise clients can upgrade with
+`STARTTLS` (`hideSTARTTLS` stops advertising it). Give the certificate with the TLS options, written directly in
+`options`: `key`, `cert`, `ca` and `pfx` accept PEM content or, as a string starting with `file://`, the path of a
+file to read.
+
+Without `key` and `cert`, smtp-server uses its built-in self-signed certificate, whose private key is public: it
+logs a warning at startup. Provide your own certificate for anything but local tests.
+
+<ConfigSnippet
+  lang="jsonc"
+  title="TLS from the start of the connection"
+  code={jsonc1}
+/>
+
+## Temporary files: `cachePath` and `keepCache`
+
+Each received email is first written to a file, `cachePath`, which the filters and outputs read. The file is
+deleted once the outputs have run, unless `keepCache` is `true`. The default, `.email_${iso8601}_${id}.eml`, is
+relative to the working directory; the folder is created if needed. See [variables](/concepts/variables/) for the
+values available in the path.
+
+## Headers: `mailHeaders`
+
+`mailHeaders` changes the header block of every received email before it is written to `cachePath`, so every
+output sees the change. Each key is a header name:
+
+- `"name": "value"` adds the header;
+- `"?name": "value"` adds it only if the email does not have it;
+- `"-name": ""` removes every header of that name.
+
+When `mailHeaders` is not set, smtp-relay adds `x-smtp-relay: <version>`. Setting it replaces that default.
+
+<ConfigSnippet
+  lang="jsonc"
+  title="Header changes"
+  code={jsonc2}
+/>
+
+## Prometheus metrics
+
+With `prometheus`, the server serves metrics over HTTP on `prometheus.portNumber`, at `prometheus.url`
+(`/metrics` by default). The counter `smtp_relay_emails_total` counts emails with the labels `status`
+(`accepted` per flow, `rejected`, or `error` per failed output), `flow` and `output`. `nodeMetrics: true` adds
+the Node.js process metrics.
+
+<ConfigSnippet
+  lang="yaml"
+  title="Metrics on port 9090"
+  code={yaml1}
+/>
+
+## All options
+
+<OptionsTable definition="SmtpConfig" />

@@ -1,0 +1,22 @@
+---
+import { gtmId } from "../lib/gtm";
+// Google Tag Manager loader, deferred until after `load` so it never delays first render.
+// Emits nothing when PUBLIC_GTM_ID is unset (forks, local builds). dataLayer is initialised here, before
+// GTM loads, so early events are kept.
+const id = gtmId(import.meta.env.PUBLIC_GTM_ID);
+const code = id
+  ? `window.dataLayer=window.dataLayer||[];
+window.addEventListener("load",function(){
+  var start=function(){
+    window.dataLayer.push({"gtm.start":new Date().getTime(),event:"gtm.js"});
+    var s=document.createElement("script");
+    s.async=true;
+    s.src="https://www.googletagmanager.com/gtm.js?id="+${JSON.stringify(id)};
+    document.head.appendChild(s);
+  };
+  if("requestIdleCallback" in window){requestIdleCallback(start,{timeout:2000});}else{setTimeout(start,1);}
+});`
+  : "";
+---
+
+{id && <script is:inline set:html={code} />}

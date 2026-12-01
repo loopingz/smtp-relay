@@ -1,6 +1,7 @@
 node_modules
 .nyc_output
 lib
+!docs/src/lib
 reports
 .env
 *.eml
@@ -9,3 +10,8 @@ data-headers.txt.raw
 .DS_Store
 certs
 *.raw
+docs/dist
+docs/.astro
+docs/node_modules
+docs/test-results
+docs/playwright-report
