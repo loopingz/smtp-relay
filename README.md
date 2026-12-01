@@ -21,6 +21,12 @@ The goal is to have a dynamic SMTP server that can either be:
 - Used to relay SMTP protocol to an SES API call (original goal of `aws-smtp-relay`).
 - Used to simulate some Incoming capabilities of AWS SES, like `mail2s3` or `mail2sqs`, and similar `mail2gcpstorage` and `mail2gcppubsub`.
 
+### What is smtp-relay? (1 min 22 s)
+
+[![What is smtp-relay: watch the video on YouTube](https://img.youtube.com/vi/SvAvkW9fNxY/maxresdefault.jpg)](https://youtu.be/SvAvkW9fNxY)
+
+<sub>The narration is an AI-generated voice.</sub>
+
 <details>
 <summary><h2>Quick Start</h2></summary>
 
@@ -63,7 +69,7 @@ To send through an SES identity owned by another AWS account, see [configs/aws-s
         // Send it to SES
         {
           "type": "aws",
-          "ses": {}
+          "ses": true
         }
       ]
     }
@@ -80,7 +86,8 @@ To send through an SES identity owned by another AWS account, see [configs/aws-s
       {
         "level": "INFO",
         "type": "FILE",
-        "filepath": "./smtp.log"
+        "filepath": "./smtp.log",
+        "sizeLimit": 50000000
       }
     ]
   }
@@ -90,6 +97,7 @@ To send through an SES identity owned by another AWS account, see [configs/aws-s
 ### SMTP 2 GCP Storage
 ```jsonc
 {
+  "$schema": "https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json",
   "flows": {
     "localhost": {
       "filters": [
@@ -103,9 +111,14 @@ To send through an SES identity owned by another AWS account, see [configs/aws-s
         // Store it in the bucket
         {
           "type": "gcp",
-          // Send a message to the queue containing the bucket url if exist and the metadata of the email
-          "path": "gs://myemail/",
-          "pubsub": ""
+          "storage": {
+            "bucket": "myemail",
+            "path": "${iso8601}_${id}.eml"
+          },
+          // Send a message to the topic containing the bucket url if exist and the metadata of the email
+          "pubsub": {
+            "topic": "myemail"
+          }
         }
       ]
     }
@@ -124,7 +137,7 @@ You can just leverage the Docker image:
 ```bash
 docker run -p 10025:10025 -v `pwd`/emails:/smtp-relay/received_emails loopingz/smtp-relay:latest ./configs/fake-smtp-docker.jsonc
 # With auth
-docker run -e SMTP_USERNAME=test -e SMTP_PASSWORD=plain:test -p 10025:10025 -v `pwd`/emails:/smtp-relay/received-emails loopingz/smtp-relay:latest configs/fake-smtp-with-auth.jsonc
+docker run -e SMTP_USERNAME=test -e SMTP_PASSWORD=plain:test -p 10025:10025 -v `pwd`/emails:/smtp-relay/received_emails loopingz/smtp-relay:latest configs/fake-smtp-with-auth.jsonc
 ```
 </details>
 
@@ -190,17 +203,23 @@ Example Configuration:
 
 These components receive the email sent after it was accepted by the filters.
 
-There are 4 types:
-- `aws`
-- `gcp`
-- `file`
-- `mailer`
+There are 5 types:
+- `file`: store the email in a local folder.
+- `log`: log the email to the console.
+- `nodemailer`: send the email through a nodemailer transport (SMTP), optionally DKIM signed.
+- `aws`: send the email through SES, store it in S3 and/or notify an SQS queue.
+- `gcp`: store the email in Google Cloud Storage and/or publish to a Pub/Sub topic.
 </details>
 
 <details>
 <summary><h3>Flows</h3></summary>
 
 A flow is defined within the configuration. It defines the filters and the outputs to apply if the message matches the filters. You can have as many flows as you desire within the SMTP server.
+
+Recipients are routed one by one: every flow judges each `RCPT TO` on its own, and keeps the recipients it accepted.
+- A recipient that no flow accepts is refused at `RCPT TO` with a `550` error; the other recipients of the email are still accepted.
+- A flow handles the email if it accepted at least one recipient, and its outputs only see those recipients: `aws` SES and `nodemailer` deliver only to them, and `${to}` and the stored `RCPT_TO` headers list only them.
+- A recipient accepted by several flows is handled by each of them.
 </details>
 
 <details>
@@ -211,98 +230,19 @@ The Core manages the coordination of different components and is in charge of ca
 
 ### Common variables available for replacements
 
-- `_iso8601_`: date and time in `YYYYmmddHHiiss` format
-- `_timestamp_`: UNIX timestamp
-- `_id_`: Session id
+Paths such as `cachePath`, the `file` processor `filename` and the cloud `storage.path` accept the following variables, written as `${name}`:
+
+- `${iso8601}`: ISO 8601 date and time without separators, e.g. `20240131T235959123Z`
+- `${timestamp}`: UNIX timestamp in milliseconds
+- `${id}`: Session id
 
 The following variables are not always available but should be within processors:
-- `_from_`: Email of the sender
-- `_messageId_`: Message ID
-- `_subject_`: Subject of the email
-- `_to_`: List of recipients, comma-separated
+- `${from}`: Email of the envelope sender (`MAIL FROM`)
+- `${messageId}`: Message ID
+- `${subject}`: Subject of the email
+- `${to}`: Envelope recipients (`RCPT TO`) accepted by the flow, comma-separated
+- `${attachment}`: Attachment filename, only for cloud `storage` with `"type": "attachments"`
 </details>
-
-## Logs
-
-The SMTP server is subdivided into the following components:
-- Filters
-- Core
-- Processors
-- Flows
-
-### Filters
-
-These components decide to accept or refuse an email. At each SMTP command step, they can make a decision to refuse or accept an email, or not make a decision (`boolean|undefined`).
-
-By default, the following filters exist:
-- `whitelist`: allow emails based on regexp or exact values.
-- `http-auth`: proxy the authentication to an HTTP endpoint.
-- `http-filter`: proxy the decision on the email to an HTTP endpoint.
-- `static-auth`: statically defined user/password for authentication.
-- `mail-auth`: validates incoming emails using SPF, DKIM, DMARC, ARC, and BIMI.
-
-### `mail-auth`
-
-The `mail-auth` filter validates incoming emails using a suite of authentication mechanisms: SPF (Sender Policy Framework), DKIM (DomainKeys Identified Mail), DMARC (Domain-based Message Authentication, Reporting & Conformance), ARC (Authenticated Received Chain), and BIMI (Brand Indicators for Message Identification). It helps in verifying the authenticity and integrity of emails, reducing spam and phishing attempts.
-
-Example Configuration:
-
-```json
-{
-  "type": "mail-auth",
-  "mailauth": {
-    "minBitLength": 1024,
-    "disableArc": false,
-    "disableDmarc": false,
-    "disableBimi": true,
-    "maxResolveCount": 10,
-    "maxVoidCount": 2
-  },
-  "enforceDmarc": "v=DMARC1; p=reject; rua=mailto:dmarc-reports@example.com"
-}
-```
-
-**Configuration Options:**
-
-*   `type`: (string) Must be `"mail-auth"`.
-*   `mailauth`: (object, optional) Configuration options for the underlying `mailauth` library.
-    *   `minBitLength`: (number, optional) The minimum allowed bits for RSA public keys (defaults to 1024). If a DKIM or ARC key has fewer bits, then validation is considered as failed.
-    *   `disableArc`: (boolean, optional) Disable ARC checks. Defaults to `false`.
-    *   `disableDmarc`: (boolean, optional) Disable DMARC checks. Defaults to `false`.
-    *   `disableBimi`: (boolean, optional) Disable BIMI checks. Defaults to `false`.
-    *   `maxResolveCount`: (number, optional) DNS lookup limit for SPF. RFC7208 requires this limit to be 10. Defaults to `10`.
-    *   `maxVoidCount`: (number, optional) DNS lookup limit for SPF that produce an empty result. RFC7208 requires this limit to be 2. Defaults to `2`.
-*   `enforceDmarc`: (string, optional) Enforce a specific DMARC policy. If set, all `_dmarc` records are replaced with the policy specified here. For example, `"v=DMARC1; p=reject;"`.
-   
-### Processors
-
-These components receive the email sent after it was accepted by the filters.
-
-There are 4 types:
-- `aws`
-- `gcp`
-- `file`
-- `mailer`
-
-### Flows
-
-A flow is defined within the configuration. It defines the filters and the outputs to apply if the message matches the filters. You can have as many flows as you desire within the SMTP server.
-
-### Core
-
-The Core manages the coordination of different components and is in charge of capturing the mail stream.
-
-### Common variables available for replacements
-
-- `_iso8601_`: date and time in `YYYYmmddHHiiss` format
-- `_timestamp_`: UNIX timestamp
-- `_id_`: Session id
-
-The following variables are not always available but should be within processors:
-- `_from_`: Email of the sender
-- `_messageId_`: Message ID
-- `_subject_`: Subject of the email
-- `_to_`: List of recipients, comma-separated
 
 ## Logs
 
@@ -397,67 +337,88 @@ Use the `http-auth` filter. It supports the following methods for passing creden
 
 **Configuration Interface:**
 ```typescript
-interface HttpAuthConfiguration {
+export interface HttpAuthConfig extends HttpConfig {
+  type: "http-auth";
   /**
-   * URL to call
+   * URL called with the credentials
    */
   url: string;
   /**
-   * Method to use
+   * HTTP method of the request, `GET` is only allowed with `BASIC_AUTH`
+   *
+   * Defaults to `GET` with `BASIC_AUTH` and to `POST` otherwise
    */
   method?: "PUT" | "POST" | "GET";
   /**
-   * If not define the HTTP code is used:
-   * < 300: Allowed
-   * >= 300: Refused
+   * Only with `JSON`: read the response as JSON and accept the authentication only if the value at
+   * `path` equals `value`
    *
-   * If defined the response is read as JSON and test for value
+   * When not set, the HTTP status alone decides
    */
   json_result?: {
     /**
-     * Json path to read from the response
+     * Dot separated path of the value in the response, e.g. `$.result.allowed`
      */
-    path: string,
+    path: string;
     /**
-     * Value to compare to, if equal then authentication is accepted
+     * Expected value, the authentication is accepted if the value at `path` is equal
      */
-    value: string
+    value: string;
   };
   /**
-   * Http method to use to pass credentials
+   * How to send the credentials
    *
-   * BasicAuth: Will use the Authorization field
-   * Json: Will post/put a JSON body with the user/password
-   * FormData: Will post/put a Form body with the user/password
+   * BASIC_AUTH: in an `Authorization: Basic` header, without body
+   * JSON: in a JSON body, at the `userField` and `passwordField` paths
+   * FORM_URLENCODED: in an `application/x-www-form-urlencoded` body, in the `userField` and `passwordField` fields
+   *
+   * @default BASIC_AUTH
    */
-  credentialsMethod: "BASIC_AUTH" | "JSON" | "FORM_URLENCODED";
+  credentialsMethod?: "BASIC_AUTH" | "JSON" | "FORM_URLENCODED";
   /**
-   * Name of the field for FormData
-   * Jsonpath for Json
+   * Field of the username: form field name with `FORM_URLENCODED` (default `username`),
+   * dot separated path with `JSON` (default `$.username`)
    */
   userField?: string;
   /**
-   * Name of the field for FormData
-   * Jsonpath for Json
+   * Field of the password: form field name with `FORM_URLENCODED` (default `password`),
+   * dot separated path with `JSON` (default `$.password`)
    */
   passwordField?: string;
+}
+
+/**
+ * Options shared by http-auth and http-filter
+ */
+export interface HttpConfig extends SmtpComponentConfig {
   /**
-   * Used to sign request
+   * URL to request
+   */
+  url: string;
+  /**
+   * Sign the requests with an HMAC so the endpoint can authenticate them
+   *
+   * The request carries the time in milliseconds in the `X-SMTP-RELAY-TIME` header and the hex
+   * HMAC of `<url>\n<method>\n<time>` (followed by `\n<body>` when there is a body) in the `header` header
    */
   hmac?: {
     /**
-     * Secret to use
+     * Secret key of the HMAC
      */
     secret: string;
     /**
+     * Hash algorithm of the HMAC, any algorithm of node `crypto.getHashes()`
+     *
      * @default sha256
      */
     algo?: string;
     /**
+     * Name of the header carrying the signature
+     *
      * @default X-SMTP-RELAY
      */
     header?: string;
-  }
+  };
 }
 ```
 
@@ -474,29 +435,34 @@ interface HttpAuthConfiguration {
 ## HTTP Filter
 
 The `http-filter` sends the CloudEvent related to the email to an HTTP endpoint to accept or refuse the email.
-- If the HTTP request returns a status code `< 300`, the email is accepted.
+- If the HTTP request returns a `2xx` status code, the email is accepted.
 - Otherwise, it is refused.
 
-See the `tests/http-filter-with-auth.json` and `test/http-filter.json` configuration examples.
+See the `tests/http-filter-with-auth.json` and `tests/http-filter.json` configuration examples.
 
 It can also be configured to sign requests with HMAC.
 
 <details>
 <summary>HttpFilterConfig Interface</summary>
 
+`HttpConfig` (the `url` and `hmac` options) is described in [HTTP Auth](#http-auth).
+
 ```typescript
 export interface HttpFilterConfig extends HttpConfig {
+  type: "http-filter";
   /**
-   * URL to call
+   * URL receiving the CloudEvent describing the email
    */
   url: string;
   /**
-   * Method to use
+   * HTTP method of the request
+   *
+   * @default POST
    */
   method?: "PUT" | "POST";
   /**
-   * Accept any form of authentication to rely solely on username
-   * and filter on the http endpoint
+   * Accept any SMTP authentication, whatever the username and password, leaving the decision to
+   * the endpoint (the CloudEvent carries the username in `data.server.username`)
    *
    * @default false
    */
@@ -517,7 +483,7 @@ The password is prefixed by `${hashAlgorithm}:` where `hashAlgorithm` is one of 
 > [!WARNING]
 > `plain` can be used to not hash the password, but it is not recommended for security reasons.
 
-A `salt` parameter can be added in the configuration with the `salt` field, or via the environment variable `SMTP_PASSWORD_SALT`.
+A `salt` parameter can be added in the configuration with the `salt` field, or via the environment variable `SMTP_PASSWORD_SALT`. With a salt, the hashed password is the HMAC of the password keyed with the salt (`crypto.createHmac(HASH, SALT)` instead of `crypto.createHash(HASH)` in the command below).
 
 <details>
 <summary><h3>Encrypt your password to use</h3></summary>
@@ -537,11 +503,12 @@ For manual testing, you will need to pass the username and password to the SMTP 
 
 1.  Port forward your container to your localhost:
     ```bash
-    docker run -p 10025:10025 loopingz/smtp-relay:latest
+    docker run -e SMTP_USERNAME=username -e SMTP_PASSWORD=plain:password -p 10025:10025 loopingz/smtp-relay:latest configs/fake-smtp-with-auth.jsonc
     ```
-2.  Connect to `smtp-relay`:
+    The image does not contain a default `./smtp-relay.json`, so always pass a configuration file: either one shipped in `configs/` or your own mounted in the container.
+2.  Connect to `smtp-relay` (upgrading the connection with `STARTTLS`):
     ```bash
-    openssl s_client -connect localhost:10025
+    openssl s_client -starttls smtp -connect localhost:10025
     ```
     Example SMTP conversation:
     ```text
@@ -588,7 +555,7 @@ base64 <<< "password"
       "outputs": [
         {
           "type": "aws",
-          "ses": {}
+          "ses": true
         }
       ]
     }
@@ -623,17 +590,26 @@ This utility command helps you generate a new DKIM (DomainKeys Identified Mail) 
 <details>
 <summary><h3>Usage</h3></summary>
 
-You can run the command using `npx` (even without installing the package globally):
+Run the command with the Docker image:
 ```bash
-npx smtp-relay dkim-generate <your-domain.com> <selector>
+docker run --rm loopingz/smtp-relay:latest dkim-generate <your-domain.com> <selector>
 ```
+
+Or from a clone of this repository:
+```bash
+npm ci && npm run build
+node lib/index.js dkim-generate <your-domain.com> <selector>
+```
+
+> [!NOTE]
+> The `smtp-relay` package on npm is outdated and does not include this command, so `npx smtp-relay` does not work for it.
 
 -   `<your-domain.com>`: Replace this with the domain for which you are generating the DKIM key (e.g., `example.com`).
 -   `<selector>`: Replace this with a DKIM selector. This is a name you choose, often `default` or a date (e.g., `jan2024`). It must be alphanumeric.
 
 For example:
 ```bash
-npx smtp-relay dkim-generate example.com default
+docker run --rm loopingz/smtp-relay:latest dkim-generate example.com default
 ```
 </details>
 
@@ -651,28 +627,9 @@ After running the command, you will see output similar to the following:
     -   The long string starting with `p=` is your public key. Ensure you copy the entire value for your DNS record.
 
 2.  **Configuration Snippets for `smtp-relay`:**
-    The command will also provide JSON snippets that you can adapt for your `smtp-relay` configuration, specifically for use with the `nodemailer` processor. This allows `smtp-relay` to sign outgoing emails using the generated private key.
+    The command will also print the private key in JSON snippets that you can adapt for your `smtp-relay` configuration, specifically for use with the `nodemailer` processor. This allows `smtp-relay` to sign outgoing emails using the generated private key.
 
-    **Option 1: Single DKIM key configuration**
-    If you are configuring a single DKIM key directly in your `nodemailer` processor options:
-    ```json
-    {
-      "outputs": [
-        {
-          "type": "nodemailer",
-          "dkim": {
-            "domainName": "<your-domain.com>",
-            "keySelector": "<selector>",
-            "privateKey": "-----BEGIN PRIVATE KEY-----\n...your...private...key...data...\n-----END PRIVATE KEY-----\n"
-          }
-          // ... other nodemailer options
-        }
-      ]
-    }
-    ```
-
-    **Option 2: Multiple DKIM keys using the `dkims` object**
-    If you prefer to manage multiple DKIM keys, potentially for different domains:
+    DKIM keys are configured per sender domain with the `dkims` attribute of the `nodemailer` output (a `dkim` attribute is not supported). Add one entry per domain:
     ```json
     {
       "outputs": [

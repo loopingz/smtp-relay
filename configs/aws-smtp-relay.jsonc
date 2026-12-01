@@ -14,7 +14,7 @@
         {
           "type": "aws",
           // Send it to SES
-          "ses": {}
+          "ses": true
         }
       ]
     }

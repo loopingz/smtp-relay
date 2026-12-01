@@ -432,20 +432,25 @@ export class SmtpServer {
   counter?: Counter;
   promServer?: http.Server<typeof http.IncomingMessage, typeof http.ServerResponse>;
 
-  constructor(configFile?: string) {
-    if (!configFile) {
-      configFile = "./smtp-relay.json";
-    }
+  /**
+   * Parse a configuration file (JSON, JSONC or YAML) as written, without defaults
+   * @param configFile path of the configuration file
+   * @returns the raw configuration
+   */
+  static loadConfigFile(configFile: string): SmtpConfig {
     if (!fs.existsSync(configFile)) {
       throw new Error(`Configuration '${configFile}' not found`);
     }
     if (configFile.match(/\.jsonc?$/)) {
-      this.config = JSON.parse(stripJsonComments(fs.readFileSync(configFile).toString())) || {};
+      return JSON.parse(stripJsonComments(fs.readFileSync(configFile).toString())) || {};
     } else if (configFile.match(/\.ya?ml$/)) {
-      this.config = YAMLParse(fs.readFileSync(configFile).toString()) || {};
-    } else {
-      throw new Error(`Configuration format not handled ${configFile}`);
+      return YAMLParse(fs.readFileSync(configFile).toString()) || {};
     }
+    throw new Error(`Configuration format not handled ${configFile}`);
+  }
+
+  constructor(configFile?: string) {
+    this.config = SmtpServer.loadConfigFile(configFile || "./smtp-relay.json");
 
     // Allow file:// for TLS options
     (["key", "ca", "cert", "pfx"] as const).forEach(attr => {

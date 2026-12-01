@@ -1,5 +1,5 @@
 {
-  "$schema": "../config.schema.json", //"https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json",
+  "$schema": "https://raw.githubusercontent.com/loopingz/smtp-relay/main/config.schema.json",
   "flows": {
     "localhost": {
       "filters": [
@@ -27,7 +27,6 @@
   "options": {
     "disableReverseLookup": false,
     "authOptional": true,
-    "allowInsecureAuth": true,
-    "logger": true
+    "allowInsecureAuth": true
   }
 }

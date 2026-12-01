@@ -13,9 +13,14 @@
         {
           "type": "gcp",
           // Store it in the bucket
-          "path": "gs://myemail/",
-          // Send a message to the queue containing the bucket url if exist and the metadata of the email
-          "pubsub": ""
+          "storage": {
+            "bucket": "myemail",
+            "path": "${iso8601}_${id}.eml"
+          },
+          // Send a message to the topic containing the bucket url if exist and the metadata of the email
+          "pubsub": {
+            "topic": "myemail"
+          }
         }
       ]
     }
