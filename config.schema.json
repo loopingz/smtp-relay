@@ -442,7 +442,7 @@
             "subject",
             "text"
           ],
-          "description": "Fields of the email to log, among `from`, `to`, `cc`, `subject`, `text` and `html`, fields without a value are skipped",
+          "description": "Fields of the email to log, among `from`, `to`, `cc`, `bcc`, `subject`, `text` and `html`, fields without a value are skipped\n\n`bcc` lists the recipients of the flow (RCPT TO) missing from the To and Cc headers",
           "items": {
             "type": "string"
           },
