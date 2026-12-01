@@ -15,6 +15,14 @@ export default defineConfig({
           href: "https://github.com/loopingz/smtp-relay"
         }
       ],
+      // Dark only: drop any stored or OS light preference before first paint.
+      head: [
+        {
+          tag: "script",
+          content:
+            "try{localStorage.removeItem('starlight-theme')}catch(e){}document.documentElement.dataset.theme='dark';"
+        }
+      ],
       components: { ThemeSelect: "./src/components/ThemeSelect.astro" },
       customCss: [
         "@fontsource/space-grotesk/500.css",

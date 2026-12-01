@@ -1,4 +1,6 @@
-:root {
+:root,
+:root[data-theme="light"],
+:root[data-theme="dark"] {
   color-scheme: dark;
   --sr-bg: #0e1f24;
   --sr-surface: #16303a;
@@ -31,10 +33,6 @@
   --sl-color-accent-high: var(--sr-primary);
   --sl-font: var(--sr-font-body);
   --sl-font-system-mono: var(--sr-font-mono);
-}
-
-:root[data-theme="light"] {
-  color-scheme: dark;
 }
 
 h1, h2, h3, h4, h5, h6, .site-title {
