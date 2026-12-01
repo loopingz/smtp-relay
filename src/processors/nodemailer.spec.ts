@@ -164,6 +164,39 @@ class NodeMailerProcessorTest {
   }
 
   @test
+  async deliversToTheEnvelopeRecipientsOnly() {
+    const nodemailer: NodeMailerProcessor = new NodeMailerProcessor(
+      undefined as any,
+      { type: "nodemailer", nodemailer: { host: "smtp.example.com" } },
+      new WorkerOutput()
+    );
+    let msg: any;
+    sinon.stub(nodemailer.transporter, "sendMail").callsFake((arg: any) => {
+      msg = arg;
+      return Promise.resolve();
+    });
+    const session = getFakeSession();
+    session.envelope.rcptTo = [{ address: "allowed@test.com", args: false }];
+    // An address only present in the headers must not receive the email
+    session.email!.to = [{ html: "", text: "", value: [{ name: "", address: "other@test.com" }] }];
+    session.email!.headerLines = [{ key: "to", line: "To: other@test.com" }];
+    await nodemailer.onMail(session);
+    assert.deepStrictEqual(msg.envelope, { from: "", to: ["allowed@test.com"] });
+    assert.deepStrictEqual(msg.to, ["other@test.com"], "headers are kept as is");
+
+    // An override redefining the recipients or the envelope keeps control of the delivery
+    for (const override of [
+      { to: "redirect@test.com" },
+      { bcc: "audit@test.com" },
+      { envelope: { to: "x@test.com" } }
+    ]) {
+      nodemailer.config.override = override;
+      await nodemailer.onMail(session);
+      assert.deepStrictEqual(msg.envelope, (override as any).envelope);
+    }
+  }
+
+  @test
   async transformEmailHandlesFalseHtmlAndInlineAttachment() {
     const session = getFakeSession();
     session.email!.headerLines = [{ key: "plop", line: "test" }];

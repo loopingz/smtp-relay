@@ -13,6 +13,9 @@ import { readdirSync, unlinkSync } from "node:fs";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import selfsigned from "selfsigned";
+import * as sinon from "sinon";
+import { AWSProcessor } from "./processors/aws.js";
+import { NodeMailerProcessor } from "./processors/nodemailer.js";
 
 export class SmtpTest {
   sock!: Socket;
@@ -137,6 +140,46 @@ export class SmtpTest {
       }
     });
   }
+
+  /**
+   * Run one SMTP transaction and return the reply code of every command
+   *
+   * Recipients are sent in the given order; DATA is only sent when at least one recipient was accepted
+   */
+  async transaction(from: string, to: string[], msgData: string, port: number = 10025) {
+    const replies: string[] = [];
+    let pending: ((line: string) => void) | null = null;
+    const next = () => new Promise<string>(resolve => (pending = resolve));
+    this.sock = new Socket();
+    this.sock.on("data", data => {
+      const line = data.toString();
+      const resolve = pending;
+      pending = null;
+      resolve?.(line);
+    });
+    const send = async (line: string) => {
+      const reply = next();
+      this.sock.write(line + "\r\n", "utf8");
+      return (await reply).substring(0, 3);
+    };
+    const banner = next();
+    await this.connect(port);
+    await banner;
+    await send("HELO test.com");
+    await send(`MAIL FROM: <${from}>`);
+    const rcpt: string[] = [];
+    for (const address of to) {
+      rcpt.push(await send(`RCPT TO: <${address}>`));
+    }
+    let data: string | undefined;
+    if (rcpt.includes("250")) {
+      await send("DATA");
+      data = await send(`${msgData}\r\n.`);
+    }
+    await send("QUIT");
+    this.sock.end();
+    return { rcpt, data };
+  }
 }
 
 class CountFilter extends SmtpFilter {
@@ -168,6 +211,16 @@ class OpenFilter extends SmtpFilter {
 
   async onRcptTo(address: any, session: any): Promise<true> {
     return true;
+  }
+}
+
+/**
+ * Output recording which flow received which recipients
+ */
+class CaptureProcessor extends SmtpProcessor {
+  static calls: { flow: string; to: string[] }[] = [];
+  async onMail(session: SmtpSession): Promise<void> {
+    CaptureProcessor.calls.push({ flow: this.flow.name, to: session.envelope.rcptTo.map(a => a.address) });
   }
 }
 
@@ -204,6 +257,51 @@ class SmtpServerTest {
     server.addFlow({ name: "Test" });
     // @ts-ignore
     server.removeFlow({ name: "Test" });
+  }
+
+  @test
+  async multipleRecipientsAreRoutedIndependentlyOfTheirOrder() {
+    defaultModules();
+    SmtpProcessor.register("capture", CaptureProcessor);
+    const server = new SmtpServer("./tests/multi-recipients.json");
+    server.init();
+    try {
+      const routes = async (to: string[]) => {
+        CaptureProcessor.calls = [];
+        const replies = await new SmtpTest().transaction("sender@example.com", to, "Subject: test\r\n\r\nHello");
+        await new Promise(r => setTimeout(r, 50));
+        return { replies, calls: [...CaptureProcessor.calls].sort((a, b) => a.flow.localeCompare(b.flow)) };
+      };
+      const expected = [
+        { flow: "billing", to: ["billing@example.com"] },
+        { flow: "support", to: ["support@example.com"] }
+      ];
+      // Each flow only gets the recipient it accepted, whatever the order
+      assert.deepStrictEqual(await routes(["support@example.com", "billing@example.com"]), {
+        replies: { rcpt: ["250", "250"], data: "250" },
+        calls: expected
+      });
+      assert.deepStrictEqual(await routes(["billing@example.com", "support@example.com"]), {
+        replies: { rcpt: ["250", "250"], data: "250" },
+        calls: expected
+      });
+      // A recipient no flow accepts is refused at RCPT TO, the others are still delivered
+      assert.deepStrictEqual(await routes(["support@example.com", "unknown@example.com"]), {
+        replies: { rcpt: ["250", "550"], data: "250" },
+        calls: [{ flow: "support", to: ["support@example.com"] }]
+      });
+      assert.deepStrictEqual(await routes(["unknown@example.com", "billing@example.com"]), {
+        replies: { rcpt: ["550", "250"], data: "250" },
+        calls: [{ flow: "billing", to: ["billing@example.com"] }]
+      });
+      // No accepted recipient, no DATA
+      assert.deepStrictEqual(await routes(["unknown@example.com"]), {
+        replies: { rcpt: ["550"], data: undefined },
+        calls: []
+      });
+    } finally {
+      server.close();
+    }
   }
 
   @test
@@ -695,5 +793,210 @@ class SmtpServerTlsTest {
     await test.write("QUIT", "221");
     //await p1;
     test.output = "";
+  }
+}
+
+/**
+ * Filter answering from its configuration, undefined when nothing is configured
+ */
+class StubFilter extends SmtpFilter<{
+  type: string;
+  connect?: boolean;
+  rcpt?: { [address: string]: boolean };
+  data?: boolean;
+}> {
+  async onConnect() {
+    return this.config.connect;
+  }
+  async onRcptTo(address: { address: string }) {
+    return this.config.rcpt?.[address.address];
+  }
+  async onData() {
+    return this.config.data;
+  }
+}
+
+@suite
+class SmtpServerRoutingTest {
+  server!: SmtpServer;
+
+  before() {
+    defaultModules();
+    SmtpFilter.register("stub", StubFilter);
+    SmtpProcessor.register("capture", CaptureProcessor);
+    CaptureProcessor.calls = [];
+    this.server = new SmtpServer("./tests/multi-recipients.json");
+  }
+
+  /**
+   * Replace the flows of the server
+   */
+  setFlows(flows: { [name: string]: { operator?: "AND" | "OR"; filters: any[] } }) {
+    this.server.flows = {};
+    for (const name in flows) {
+      this.server.flows[name] = new SmtpFlow(
+        name,
+        {
+          filtersOperator: flows[name].operator,
+          filters: flows[name].filters.map(f => ({ type: "stub", ...f })),
+          outputs: [{ type: "capture" } as any]
+        },
+        this.server.logger
+      );
+    }
+  }
+
+  /**
+   * Play a transaction up to the routing decision, as smtp-server would
+   *
+   * @returns the recipients accepted at RCPT TO and if the email is delivered
+   */
+  async play(to: string[], session: SmtpSession = getFakeSession()) {
+    const call = (fn: (cb: (err?: any) => void) => void) => new Promise<any>(resolve => fn(err => resolve(err)));
+    assert.strictEqual(await call(cb => this.server.onConnect(session, cb)), undefined, "connection accepted");
+    await call(cb => this.server.onEvent("MailFrom", session.envelope.mailFrom as any, session, cb));
+    const accepted: string[] = [];
+    for (const address of to) {
+      const param = { address, args: {} as any };
+      if ((await call(cb => this.server.onEvent("RcptTo", param, session, cb))) === undefined) {
+        // smtp-server only adds the accepted recipients to the envelope
+        session.envelope.rcptTo.push(param);
+        accepted.push(address);
+      }
+    }
+    await this.server.filter("Data", session, [session]);
+    const delivered = this.server.resolveRecipients(session);
+    if (delivered) {
+      await this.server.onDataRead(session);
+    }
+    return { accepted, delivered, session };
+  }
+
+  @test
+  async refusedFlowDoesNotGetRecipients() {
+    // `ip` refuses the connection, a matching recipient does not bring it back
+    this.setFlows({
+      ip: { filters: [{ connect: false }, { rcpt: { "a@x.com": true } }] },
+      open: { filters: [{ rcpt: { "a@x.com": false, "b@x.com": true } }] }
+    });
+    const { accepted, session } = await this.play(["a@x.com", "b@x.com"]);
+    assert.deepStrictEqual(accepted, ["b@x.com"]);
+    assert.deepStrictEqual(session.recipients, { open: { "b@x.com": "ACCEPTED" } });
+    assert.deepStrictEqual(CaptureProcessor.calls, [{ flow: "open", to: ["b@x.com"] }]);
+  }
+
+  @test
+  async sessionFiltersApplyToEveryRecipient() {
+    this.setFlows({
+      // OR: accepted at connection, every recipient is accepted without running the RcptTo filters
+      or: { operator: "OR", filters: [{ connect: true }, { rcpt: { "a@x.com": false } }] },
+      // AND: accepted at connection, the RcptTo filters still refuse
+      and: { filters: [{ connect: true }, { rcpt: { "a@x.com": false } }] }
+    });
+    const { accepted } = await this.play(["a@x.com", "b@x.com"]);
+    assert.deepStrictEqual(accepted, ["a@x.com", "b@x.com"]);
+    assert.deepStrictEqual(CaptureProcessor.calls, [
+      { flow: "or", to: ["a@x.com", "b@x.com"] },
+      { flow: "and", to: ["b@x.com"] }
+    ]);
+  }
+
+  @test
+  async dataFiltersDecidePendingRecipients() {
+    this.setFlows({
+      // Recipients pending at RCPT TO, accepted by the data filter
+      accepted: { filters: [{ data: true }] },
+      // A recipient refused at RCPT TO is not brought back by the data filter
+      partial: { filters: [{ rcpt: { "b@x.com": false } }, { data: true }] },
+      // Refused at DATA, the recipients it accepted are dropped
+      refused: { filters: [{ rcpt: { "a@x.com": true } }, { data: false }] }
+    });
+    const { accepted } = await this.play(["a@x.com", "b@x.com"]);
+    assert.deepStrictEqual(accepted, ["a@x.com", "b@x.com"]);
+    assert.deepStrictEqual(CaptureProcessor.calls, [
+      { flow: "accepted", to: ["a@x.com", "b@x.com"] },
+      { flow: "partial", to: ["a@x.com"] }
+    ]);
+  }
+
+  @test
+  async undecidedRecipientsAreNotDelivered() {
+    const memory = new MemoryLogger(this.server.logger, "INFO");
+    // OR never refuses at RCPT TO, an undecided recipient is only dropped after DATA
+    this.setFlows({ or: { operator: "OR", filters: [{ rcpt: { "a@x.com": true, "b@x.com": false } }] } });
+    const { accepted, delivered } = await this.play(["a@x.com", "b@x.com"]);
+    assert.deepStrictEqual(accepted, ["a@x.com", "b@x.com"]);
+    assert.ok(delivered);
+    assert.deepStrictEqual(CaptureProcessor.calls, [{ flow: "or", to: ["a@x.com"] }]);
+    assert.ok(
+      memory
+        .getLogs()
+        .some(
+          l => (<any>l).log?.args?.[0]?.toString() === "No flow accepted the recipient b@x.com, it is not delivered"
+        )
+    );
+    // Nothing accepted at all: the email is refused
+    CaptureProcessor.calls = [];
+    const refused = await this.play(["b@x.com"]);
+    assert.strictEqual(refused.delivered, false);
+    assert.deepStrictEqual(CaptureProcessor.calls, []);
+  }
+
+  @test
+  async newTransactionResetsRecipients() {
+    this.setFlows({ a: { filters: [{ rcpt: { "a@x.com": true } }] } });
+    const { session } = await this.play(["a@x.com"]);
+    // Second transaction on the same connection
+    await new Promise(resolve => this.server.onEvent("MailFrom", session.envelope.mailFrom as any, session, resolve));
+    assert.deepStrictEqual(session.recipients, {});
+    // A recipient evaluated twice keeps the last decision only
+    this.setFlows({ a: { filters: [{ rcpt: { "a@x.com": false } }] }, b: { filters: [] } });
+    session.flows = { a: "PENDING", b: "PENDING" };
+    session.recipients = { a: { "a@x.com": "ACCEPTED" } };
+    assert.strictEqual(await this.server.filterRecipient({ address: "a@x.com", args: {} as any }, session), true);
+    assert.deepStrictEqual(session.recipients, { a: {}, b: { "a@x.com": "PENDING" } });
+  }
+
+  @test
+  async outputsOnlySeeTheirFlowRecipients() {
+    this.setFlows({
+      support: { filters: [{ rcpt: { "support@x.com": true, "billing@x.com": false } }] },
+      billing: { filters: [{ rcpt: { "billing@x.com": true, "support@x.com": false } }] }
+    });
+    // Sending outputs get the flow recipients only
+    const ses = new AWSProcessor(this.server.flows.support, { type: "aws", ses: true }, this.server.logger);
+    let destinations: string[] | undefined;
+    sinon.stub(ses.ses, "sendRawEmail").callsFake((arg: any) => {
+      destinations = arg.Destinations;
+    });
+    const mailer = new NodeMailerProcessor(
+      this.server.flows.billing,
+      { type: "nodemailer", nodemailer: { host: "smtp.example.com" } },
+      this.server.logger
+    );
+    let envelope: any;
+    sinon.stub(mailer.transporter, "sendMail").callsFake((arg: any) => {
+      envelope = arg.envelope;
+    });
+    this.server.flows.support.outputs.push(ses);
+    this.server.flows.billing.outputs.push(mailer);
+    const session = getFakeSession();
+    session.email!.to = { value: [{ address: "support@x.com", name: "" }], html: "", text: "" };
+    session.email!.headerLines = [{ key: "to", line: "To: support@x.com" }];
+    await this.play(["support@x.com", "billing@x.com"], session);
+    assert.deepStrictEqual(destinations, ["support@x.com"]);
+    assert.deepStrictEqual(envelope.to, ["billing@x.com"]);
+    // The original session is left untouched
+    assert.deepStrictEqual(
+      session.envelope.rcptTo.map(a => a.address),
+      ["support@x.com", "billing@x.com"]
+    );
+    assert.strictEqual(session.email!.bcc, undefined);
+    // Without per recipient routing, the whole envelope is used
+    delete session.recipients;
+    assert.deepStrictEqual(
+      SmtpServer.getFlowRecipients(session, "support").map(a => a.address),
+      ["support@x.com", "billing@x.com"]
+    );
   }
 }

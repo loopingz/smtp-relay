@@ -1,0 +1,35 @@
+{
+  "flows": {
+    "support": {
+      "filters": [
+        {
+          "type": "whitelist",
+          "to": ["support@example.com"]
+        }
+      ],
+      "outputs": [
+        {
+          "type": "capture"
+        }
+      ]
+    },
+    "billing": {
+      "filters": [
+        {
+          "type": "whitelist",
+          "to": ["billing@example.com"]
+        }
+      ],
+      "outputs": [
+        {
+          "type": "capture"
+        }
+      ]
+    }
+  },
+  "options": {
+    "disableReverseLookup": true,
+    "authOptional": true,
+    "loggers": []
+  }
+}
