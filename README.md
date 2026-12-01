@@ -51,4 +51,4 @@ Ready-to-use configurations are in [configs/](configs/), and [config.schema.json
 
 ## License
 
-[MIT](LICENSE)
+[LGPL-3.0](LICENSE)
