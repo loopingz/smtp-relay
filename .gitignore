@@ -9,3 +9,6 @@ data-headers.txt.raw
 .DS_Store
 certs
 *.raw
+docs/dist
+docs/.astro
+docs/node_modules

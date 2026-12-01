@@ -1,0 +1,50 @@
+:root {
+  color-scheme: dark;
+  --sr-bg: #0e1f24;
+  --sr-surface: #16303a;
+  --sr-text: #eef5f6;
+  --sr-muted: #8fb0b5;
+  --sr-primary: #5fb3bf;
+  --sr-accent: #f2b544;
+  --sr-logo: #3d7e89;
+  --sr-logo-shadow: #356c72;
+  --sr-font-heading: "Space Grotesk", system-ui, sans-serif;
+  --sr-font-body: "Inter", system-ui, sans-serif;
+  --sr-font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --sl-color-bg: var(--sr-bg);
+  --sl-color-bg-nav: var(--sr-bg);
+  --sl-color-bg-sidebar: var(--sr-bg);
+  --sl-color-bg-inline-code: var(--sr-surface);
+  --sl-color-black: var(--sr-bg);
+  --sl-color-gray-6: var(--sr-surface);
+  --sl-color-gray-5: #24444f;
+  --sl-color-gray-4: #4a6b73;
+  --sl-color-gray-3: var(--sr-muted);
+  --sl-color-gray-2: #c3d6d9;
+  --sl-color-gray-1: #dbe8ea;
+  --sl-color-white: var(--sr-text);
+  --sl-color-text: var(--sr-text);
+  --sl-color-text-accent: var(--sr-primary);
+  --sl-color-accent: var(--sr-logo);
+  --sl-color-accent-low: var(--sr-surface);
+  --sl-color-accent-high: var(--sr-primary);
+  --sl-font: var(--sr-font-body);
+  --sl-font-system-mono: var(--sr-font-mono);
+}
+
+:root[data-theme="light"] {
+  color-scheme: dark;
+}
+
+h1, h2, h3, h4, h5, h6, .site-title {
+  font-family: var(--sr-font-heading);
+}
+
+.site-title {
+  font-weight: 700;
+}
+
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--sr-accent);
+}
