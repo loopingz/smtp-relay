@@ -1033,7 +1033,7 @@
     },
     "SESSendRawEmailOptions": {
       "additionalProperties": {},
-      "description": "Extra parameters of the SES SendRawEmail call\n\nAny SendRawEmail parameter is accepted, the most common ones are listed. They are applied last, so they override the `RawMessage` and `Destinations` set by the processor if they define them",
+      "description": "Extra parameters of the SES SendRawEmail call\n\nAny SendRawEmail parameter is accepted, the most common ones are listed. `RawMessage` and `Destinations` are always set by the processor (the received email and the recipients the flow accepted): they are ignored if defined here",
       "properties": {
         "ConfigurationSetName": {
           "description": "Configuration set to use when sending the email",

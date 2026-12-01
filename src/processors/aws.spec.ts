@@ -85,4 +85,33 @@ class AWSProcessorTest {
     await aws.onMail(session);
     assert.deepStrictEqual(cmd.RawMessage.Data.toString(), fs.readFileSync("./src/index.ts").toString());
   }
+
+  @test
+  async sesKeepsTheFlowRecipients() {
+    const aws: AWSProcessor = new AWSProcessor(
+      undefined as any,
+      {
+        type: "aws",
+        ses: true,
+        sendRawEmailOptions: {
+          SourceArn: "arn:aws:ses:us-east-1:111111111111:identity/example.com",
+          // Options cannot redirect the email nor replace its content
+          Destinations: ["attacker@test.com"],
+          RawMessage: { Data: Buffer.from("forged") }
+        }
+      },
+      new WorkerOutput()
+    );
+    let cmd: any;
+    sinon.stub(aws.ses, "sendRawEmail").callsFake((arg: any) => {
+      cmd = arg;
+    });
+    const session: SmtpSession = getFakeSession();
+    session.envelope.rcptTo = [{ address: "allowed@test.com", args: false }];
+    session.emailPath = "./src/index.ts";
+    await aws.onMail(session);
+    assert.deepStrictEqual(cmd.Destinations, ["allowed@test.com"]);
+    assert.strictEqual(cmd.RawMessage.Data.toString(), fs.readFileSync("./src/index.ts").toString());
+    assert.strictEqual(cmd.SourceArn, "arn:aws:ses:us-east-1:111111111111:identity/example.com");
+  }
 }

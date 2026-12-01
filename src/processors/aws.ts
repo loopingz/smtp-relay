@@ -114,8 +114,8 @@ export interface SQSSendMessageOptions {
  * Extra parameters of the SES SendRawEmail call
  *
  * Any SendRawEmail parameter is accepted, the most common ones are listed.
- * They are applied last, so they override the `RawMessage` and `Destinations`
- * set by the processor if they define them
+ * `RawMessage` and `Destinations` are always set by the processor (the received email and
+ * the recipients the flow accepted): they are ignored if defined here
  *
  * @see https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/ses/command/SendRawEmailCommand/
  */
@@ -282,10 +282,11 @@ export class AWSProcessor<T extends AWSProcessorConfig = AWSProcessorConfig> ext
     await super.onMail(session);
     if (this.config.ses) {
       const Destinations = session.envelope.rcptTo.map(a => a.address);
+      // Options first: they cannot replace the email nor the recipients the flow accepted
       await this.ses.sendRawEmail({
+        ...(this.config.sendRawEmailOptions as Partial<SendRawEmailCommandInput>),
         RawMessage: { Data: fs.readFileSync(session.emailPath!) },
-        Destinations,
-        ...(this.config.sendRawEmailOptions as Partial<SendRawEmailCommandInput>)
+        Destinations
       });
     }
   }
