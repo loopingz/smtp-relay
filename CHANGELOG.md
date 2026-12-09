@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.1](https://github.com/loopingz/smtp-relay/compare/v3.2.0...v3.2.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** update node dependencies ([#329](https://github.com/loopingz/smtp-relay/issues/329)) ([c3f3df2](https://github.com/loopingz/smtp-relay/commit/c3f3df27cd495966c4c4f66e1a95736ebc23c68d))
+
 ## [3.2.0](https://github.com/loopingz/smtp-relay/compare/v3.1.4...v3.2.0) (2026-12-01)
 
 
