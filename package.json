@@ -1,6 +1,6 @@
 {
   "name": "smtp-relay",
-  "version": "3.2.1",
+  "version": "3.2.2",
   "main": "lib/index.js",
   "bin": "lib/index.js",
   "license": "LGPL-3.0-only",
