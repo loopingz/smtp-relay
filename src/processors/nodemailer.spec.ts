@@ -103,7 +103,8 @@ class NodeMailerProcessorTest {
     const session = getFakeSession();
     session.envelope.mailFrom = { address: "sender@test.com", args: false };
     session.envelope.rcptTo = [
-      { address: "bcc@test.com", args: false },
+      // Not "bcc@": the random hex Message-ID can end with "...bcc@test.com"
+      { address: "hidden@test.com", args: false },
       { address: "to@test.com", args: false },
       { address: "cc@test.com", args: false }
     ];
@@ -114,11 +115,11 @@ class NodeMailerProcessorTest {
     await nodemailer.onMail(session);
     const info: any = await send.returnValues[0];
     // The Bcc recipient is delivered through the envelope
-    assert.deepStrictEqual(info.envelope.to, ["bcc@test.com", "to@test.com", "cc@test.com"]);
+    assert.deepStrictEqual(info.envelope.to, ["hidden@test.com", "to@test.com", "cc@test.com"]);
     // Without leaking it in the message headers
     const message = info.message.toString();
     assert.ok(!/^bcc:/im.test(message), "the Bcc header must not be sent");
-    assert.ok(!message.includes("bcc@test.com"), "the Bcc recipient must not appear in the message");
+    assert.ok(!message.includes("hidden@test.com"), "the Bcc recipient must not appear in the message");
     // Nor in the session shared with the next outputs of the flow
     assert.strictEqual(session.email!.bcc, undefined);
   }
